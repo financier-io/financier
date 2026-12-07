@@ -24,9 +24,14 @@ angular.module("financier").factory("BudgetOpened", () => {
      * budget.open();
      * budget.opened; // new Date([just now])
      */
-    open() {
-      this._data.opened = new Date().toISOString();
-      this.emitChange();
+    open(now = new Date()) {
+      if (this.opened && now - this.opened < 60 * 1000) {
+        return;
+      }
+
+      this._data.opened = now.toISOString();
+      this._opened = now;
+      return this.emitChange();
     }
     /**
      * When the budget was last opened to sort budgets
@@ -46,8 +51,11 @@ angular.module("financier").factory("BudgetOpened", () => {
     }
 
     set data(d) {
+      if (d._rev) {
+        this._data._rev = d._rev;
+      }
       this._data.opened = d.opened;
-      this._opened = new Date(this._data.opened);
+      this._opened = d.opened ? new Date(d.opened) : undefined;
     }
 
     /**
