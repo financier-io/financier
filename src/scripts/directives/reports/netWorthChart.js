@@ -1,4 +1,7 @@
 import Chart from "chart.js";
+import "chart.js/dist/Chart.css";
+
+Chart.platform.disableCSSInjection = true;
 
 angular
   .module("financier")
@@ -17,9 +20,18 @@ angular
       },
       replace: true,
       link: (scope, element) => {
+        let chartInstance = null;
+
         scope.$watch("transactions", (transactions) => {
           if (transactions) {
             generateReport();
+          }
+        });
+
+        scope.$on("$destroy", () => {
+          if (chartInstance) {
+            chartInstance.destroy();
+            chartInstance = null;
           }
         });
 
@@ -84,7 +96,11 @@ angular
             ],
           };
 
-          new Chart(ctx, {
+          if (chartInstance) {
+            chartInstance.destroy();
+          }
+
+          chartInstance = new Chart(ctx, {
             type: "bar",
             data: barChartData,
             options: {
