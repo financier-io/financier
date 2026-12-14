@@ -41,6 +41,98 @@ import ca from "../assets/translations/ca.json";
 import de from "../assets/translations/de.json";
 import no from "../assets/translations/no.json";
 import fr from "../assets/translations/fr.json";
+import sv from "../assets/translations/sv.json";
+
+const HTML_ESCAPE_MAP = {
+  "&": "&amp;",
+  "<": "&lt;",
+  ">": "&gt;",
+  '"': "&quot;",
+  "'": "&#39;",
+};
+
+function escapeHtmlString(str) {
+  return String(str).replace(/[&<>"']/g, (ch) => HTML_ESCAPE_MAP[ch]);
+}
+
+function escapeTranslationParams(value, seen = new WeakMap()) {
+  if (
+    value == null ||
+    typeof value === "number" ||
+    typeof value === "boolean" ||
+    value instanceof Date
+  ) {
+    return value;
+  }
+
+  if (typeof value === "object") {
+    if (seen.has(value)) {
+      return seen.get(value);
+    }
+
+    if (Array.isArray(value)) {
+      const result = [];
+      seen.set(value, result);
+      for (let i = 0; i < value.length; i++) {
+        result[i] = escapeTranslationParams(value[i], seen);
+      }
+      return result;
+    }
+
+    const result = Object.create(null);
+    seen.set(value, result);
+    for (const [key, val] of Object.entries(value)) {
+      if (typeof val !== "function") {
+        Object.defineProperty(result, key, {
+          value: escapeTranslationParams(val, seen),
+          enumerable: true,
+          writable: true,
+          configurable: true,
+        });
+      }
+    }
+    return result;
+  }
+
+  return escapeHtmlString(value);
+}
+
+export function loadAngularLocale(rawLanguage, { importLocale, applyLocale }) {
+  let language = (rawLanguage || "en-us").toLowerCase().replace(/_/g, "-");
+  if (language === "es-xl") {
+    language = "es-419";
+  }
+
+  const candidates = [];
+  const parts = language.split("-").filter(Boolean);
+  for (let len = parts.length; len >= 1; len--) {
+    const candidate = parts.slice(0, len).join("-");
+    if (!candidates.includes(candidate)) {
+      candidates.push(candidate);
+    }
+  }
+  if (!candidates.includes("en-us")) {
+    candidates.push("en-us");
+  }
+
+  const tryCandidate = (index) => {
+    const locale = candidates[index];
+    return importLocale(locale)
+      .then((mod) => applyLocale(locale, mod))
+      .catch((err) => {
+        if (index + 1 < candidates.length) {
+          console.log(
+            `Couldn't find locale "${locale}", falling back to ${candidates[index + 1]}`,
+          );
+          console.error(err);
+          return tryCandidate(index + 1);
+        }
+        throw err;
+      });
+  };
+
+  return tryCandidate(0);
+}
 
 let financier = angular
   .module("financier", [
@@ -104,6 +196,7 @@ financier.config(
     $locationProvider,
     ngDialogProvider,
     $translateProvider,
+    $translateSanitizationProvider,
   ) {
     $compileProvider.debugInfoEnabled(false);
     $compileProvider.commentDirectivesEnabled(false);
@@ -310,10 +403,11 @@ financier.config(
     $translateProvider.translations("de", de);
     $translateProvider.translations("no", no);
     $translateProvider.translations("fr", fr);
+    $translateProvider.translations("sv", sv);
 
     $translateProvider
       .registerAvailableLanguageKeys(
-        ["en", "es", "ru", "ca", "de", "no", "fr"],
+        ["en", "es", "ru", "ca", "de", "no", "fr", "sv"],
         {
           "en*": "en",
           "es*": "es",
@@ -324,12 +418,25 @@ financier.config(
           "nn*": "no", // (alt) Norwegian Nynorsk
           "nb*": "no", // (alt) Norwegian Bokmål
           "fr*": "fr",
+          "sv*": "sv",
           "*": "en", // (fallback)
         },
       )
       .determinePreferredLanguage();
 
-    $translateProvider.useSanitizeValueStrategy(null); // angular-translate's sanitization is broke as fuck
+    // Escape interpolated params when rendered as HTML by the translate directive
+    // ('service' context), while leaving plain-text '$translate.instant' and
+    // Angular-escaped '| translate' filter outputs ('filter' context) unescaped.
+    $translateSanitizationProvider.addStrategy(
+      "escapeServiceParameters",
+      (value, mode, context) => {
+        if (mode === "params" && context !== "filter") {
+          return escapeTranslationParams(value);
+        }
+        return value;
+      },
+    );
+    $translateProvider.useSanitizeValueStrategy("escapeServiceParameters");
 
     $locationProvider.html5Mode(true);
 
@@ -352,43 +459,23 @@ financier.run(function ($translate, tmhDynamicLocale, tmhDynamicLocaleCache) {
     return localInjector.get("$locale");
   }
 
-  // put de-de language into cache
   let language;
 
   if (window.navigator.languages && window.navigator.languages.length) {
-    language = window.navigator.languages[0].toLowerCase();
+    language = window.navigator.languages[0];
   } else {
-    language = window.navigator.language.toLowerCase();
+    language = window.navigator.language;
   }
 
-  if (language === "es-xl") {
-    language = "es-419";
-  }
+  if (import.meta.env.MODE === "test" || "jasmine" in window) return;
 
-  if ("jasmine" in window) return; // hacky bail for testing
-
-  try {
-    import(
-      `../../node_modules/angular-i18n/angular-locale_${language}.js`
-    ).then(({ default: run }) => {
+  loadAngularLocale(language, {
+    importLocale: (locale) =>
+      import(`../../node_modules/angular-i18n/angular-locale_${locale}.js`),
+    applyLocale: (locale, { default: run }) => {
       run();
-
-      tmhDynamicLocaleCache.put(language, getInjectedLocale());
-
-      tmhDynamicLocale.set(language);
-    });
-  } catch (e) {
-    console.log(`Couldn't find locale "${language}", falling back to en-us`);
-    console.error(e);
-
-    import("../../node_modules/angular-i18n/angular-locale_en-us.js").then(
-      ({ default: run }) => {
-        run();
-
-        tmhDynamicLocaleCache.put("en-us", getInjectedLocale());
-
-        tmhDynamicLocale.set("en-us");
-      },
-    );
-  }
+      tmhDynamicLocaleCache.put(locale, getInjectedLocale());
+      tmhDynamicLocale.set(locale);
+    },
+  }).catch(() => {});
 });

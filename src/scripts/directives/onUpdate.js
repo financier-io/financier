@@ -1,11 +1,8 @@
-import { Parser } from "expr-eval";
+import { evaluateMath } from "../utils/evaluateMath.js";
 
 angular
   .module("financier")
   .directive("onUpdate", ($filter, $timeout, $locale) => {
-    const GROUP_SEP = $locale.NUMBER_FORMATS.GROUP_SEP;
-    const DECIMAL_SEP = $locale.NUMBER_FORMATS.DECIMAL_SEP;
-
     const numberFilter = $filter("number");
     const intCurrencyFilter = $filter("intCurrency");
 
@@ -20,11 +17,18 @@ angular
 
       const parse = () => {
         try {
-          let v = element.val();
-          v = v.replace(new RegExp(`\\${GROUP_SEP}`, "g"), "");
-          v = v.replace(new RegExp(`\\${DECIMAL_SEP}`, "g"), ".");
+          const groupSep = $locale.NUMBER_FORMATS.GROUP_SEP;
+          const decimalSep = $locale.NUMBER_FORMATS.DECIMAL_SEP;
 
-          const val = Parser.evaluate(v);
+          let v = element.val();
+          if (groupSep) {
+            v = v.replaceAll(groupSep, "");
+          }
+          if (decimalSep && decimalSep !== ".") {
+            v = v.replaceAll(decimalSep, ".");
+          }
+
+          const val = evaluateMath(v);
           oldValue = val.toFixed(scope.$parent.dbCtrl.currencyDigits);
           // eslint-disable-next-line no-unused-vars
         } catch (e) {

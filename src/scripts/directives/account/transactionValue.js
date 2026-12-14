@@ -1,9 +1,6 @@
 angular
   .module("financier")
   .directive("transactionValue", ($filter, $locale) => {
-    const GROUP_SEP = $locale.NUMBER_FORMATS.GROUP_SEP;
-    const DECIMAL_SEP = $locale.NUMBER_FORMATS.DECIMAL_SEP;
-
     const numberFilter = $filter("number");
     const intCurrencyFilter = $filter("intCurrency");
 
@@ -25,12 +22,19 @@ angular
 
         //format text from the user (view to model)
         ngModelCtrl.$parsers.push(function (value) {
-          if (value === DECIMAL_SEP) {
+          const groupSep = $locale.NUMBER_FORMATS.GROUP_SEP;
+          const decimalSep = $locale.NUMBER_FORMATS.DECIMAL_SEP;
+
+          if (value === decimalSep) {
             return;
           }
 
-          value = value.replace(new RegExp(`\\${GROUP_SEP}`, "g"), "");
-          value = value.replace(new RegExp(`\\${DECIMAL_SEP}`, "g"), ".");
+          if (groupSep) {
+            value = value.replaceAll(groupSep, "");
+          }
+          if (decimalSep && decimalSep !== ".") {
+            value = value.replaceAll(decimalSep, ".");
+          }
 
           const num = +value;
 

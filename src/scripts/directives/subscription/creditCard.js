@@ -12,6 +12,7 @@ angular
       controllerAs: "vm",
       controller: function ($scope) {
         this.card = {};
+        stripeLazyLoader.load().catch(() => {});
 
         $scope.$watch(
           () => this.card,
@@ -27,7 +28,7 @@ angular
 
           $q.all([
             User.getStripePublishableKey(),
-            stripeLazyLoader, // we must require stripe by this point
+            stripeLazyLoader.load(), // we must require stripe by this point
           ])
             .then(([key]) => {
               window.Stripe.setPublishableKey(key);

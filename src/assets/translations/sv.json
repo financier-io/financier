@@ -297,6 +297,7 @@
   "LAST_12_MONTHS": "Senaste 12 månaderna",
   "BACK_TO_WEBSITE": "Tillbaka till financier.io",
   "VERSION_INFORMATION": "Version {{number}} ({{date}})",
+  "SYNC_SUBSCRIPTION_ENDED": "Abonnemanget har avslutats!",
   "MANAGE_ACCOUNT": "Hantera konto",
   "CHANGE_EMAIL": "Ändra e-mail",
   "CURRENT_EMAIL_IS": "Din nuvarande e-mail är {{email}}.",
