@@ -33,6 +33,8 @@ jobs:
         run: pnpm lint
       - name: Build dist
         run: pnpm build
+      - name: Test api
+        run: pnpm --filter financier-api test
       - uses: actions/upload-artifact@v7
         with:
           name: dist
