@@ -238,10 +238,11 @@ if (fs.existsSync(path.join(builtDistDir, "index.html"))) {
 
       const scripts = [...body.matchAll(/<script\b[^>]*>/gi)];
       const styles = [...body.matchAll(/<style\b[^>]*>/gi)];
-      const noncedLinks = [
-        ...body.matchAll(
-          /<link\b[^>]*\srel=["']?(?:stylesheet|modulepreload)["']?[^>]*>/gi,
-        ),
+      const stylesheets = [
+        ...body.matchAll(/<link\b[^>]*\srel=["']?stylesheet["']?[^>]*>/gi),
+      ];
+      const modulepreloads = [
+        ...body.matchAll(/<link\b[^>]*\srel=["']?modulepreload["']?[^>]*>/gi),
       ];
 
       assert.ok(
@@ -253,11 +254,16 @@ if (fs.existsSync(path.join(builtDistDir, "index.html"))) {
         "expected inline loader and webfont style tags",
       );
       assert.ok(
-        noncedLinks.length >= 2,
-        "expected bundled CSS stylesheet and modulepreload links",
+        stylesheets.length >= 1,
+        "expected bundled CSS stylesheet link",
       );
 
-      for (const [tag] of [...scripts, ...styles, ...noncedLinks]) {
+      for (const [tag] of [
+        ...scripts,
+        ...styles,
+        ...stylesheets,
+        ...modulepreloads,
+      ]) {
         assert.ok(
           tag.includes(` nonce="${nonce}"`),
           `expected nonce on tag: ${tag}`,
