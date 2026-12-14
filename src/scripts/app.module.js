@@ -12,7 +12,6 @@ import vsRepeat from "angular-vs-repeat";
 import "angular-dateParser/dist/angular-dateparser.js";
 import "angular-resizable";
 import "angular-hotkeys-light";
-import "angular-hotkeys";
 import "angular-legacy-sortablejs-maintained";
 import "angular-ladda-lw/dist/angular-ladda-lw.js";
 
