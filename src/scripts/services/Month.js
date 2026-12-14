@@ -264,6 +264,7 @@ angular.module("financier").factory("month", (MonthCategory) => {
 
       _addOutflow(trans) {
         this.createCategoryCacheIfEmpty(trans.category);
+        this.categoryCache[trans.category].outflowCount += 1;
 
         const valueChangeFn = (val) => {
           this.categoryCache[trans.category].outflow += val;
@@ -317,6 +318,7 @@ angular.module("financier").factory("month", (MonthCategory) => {
 
       _removeOutflow(trans) {
         this.createCategoryCacheIfEmpty(trans.category);
+        this.categoryCache[trans.category].outflowCount -= 1;
 
         this.categoryCache[trans.category].outflow -= trans.value;
         this.cache.totalOutflow -= trans.value;
@@ -418,6 +420,7 @@ angular.module("financier").factory("month", (MonthCategory) => {
           this.categoryCache[catId] = {
             rolling: 0,
             outflow: 0,
+            outflowCount: 0,
             balance: 0,
             overspending: null,
           };

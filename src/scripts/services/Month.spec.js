@@ -147,6 +147,7 @@ describe("month", function () {
         123: {
           rolling: 0,
           outflow: 0,
+          outflowCount: 0,
           balance: 1200,
           overspending: null,
         },
@@ -171,6 +172,7 @@ describe("month", function () {
         123: {
           rolling: 6900,
           outflow: 0,
+          outflowCount: 0,
           balance: 6900,
           overspending: null,
         },
@@ -435,6 +437,36 @@ describe("month", function () {
         mo.addTransaction(trans);
 
         expect(mo.categoryCache["123-123-123-123"].outflow).toBe(-300);
+      });
+
+      it("tracks outflowCount even when transactions net to zero and updates on edit/remove", () => {
+        const mo = new Month(defaultMonth(), () => {}),
+          expense = new Transaction({
+            value: -300,
+            category: "123-123-123-123",
+          }),
+          reimbursement = new Transaction({
+            value: 300,
+            category: "123-123-123-123",
+          });
+
+        mo.addTransaction(expense);
+        mo.addTransaction(reimbursement);
+
+        expect(mo.categoryCache["123-123-123-123"].outflow).toBe(0);
+        expect(mo.categoryCache["123-123-123-123"].outflowCount).toBe(2);
+
+        // Editing value should not double-count outflowCount
+        expense.value = -500;
+        expect(mo.categoryCache["123-123-123-123"].outflow).toBe(-200);
+        expect(mo.categoryCache["123-123-123-123"].outflowCount).toBe(2);
+
+        mo.removeTransaction(expense);
+        expect(mo.categoryCache["123-123-123-123"].outflowCount).toBe(1);
+
+        mo.removeTransaction(reimbursement);
+        expect(mo.categoryCache["123-123-123-123"].outflow).toBe(0);
+        expect(mo.categoryCache["123-123-123-123"].outflowCount).toBe(0);
       });
     });
 

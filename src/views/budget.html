@@ -310,7 +310,7 @@
               outflow-date="month.date"
               outflow-category="category.name"
               outflow-setting="dbCtrl.budgetRecord.hints.outflow"
-              disabled="!!month.categoryCache[category.id].outflow"
+              disabled="!!(month.categoryCache[category.id] && (month.categoryCache[category.id].outflow || month.categoryCache[category.id].outflowCount))"
             >
               <span
                 class="budget__outflow-link"
@@ -318,7 +318,7 @@
                 position="{{$last ? 'bottom right' : 'bottom center'}}"
                 constrain-to-scroll-parent="true"
                 category="{{category.id}}"
-                ng-if="month.categoryCache[category.id].outflow !== 0"
+                ng-if="month.categoryCache[category.id] && (month.categoryCache[category.id].outflow !== 0 || month.categoryCache[category.id].outflowCount > 0)"
                 >{{month.categoryCache[category.id].outflow | intCurrency : true
                 : dbCtrl.currencyDigits | currency : '' :
                 dbCtrl.currencyDigits}}</span
@@ -328,7 +328,7 @@
               class="budget__td budget__month-row month-body__cell-head budget__month-cell--display"
               ng-class="{'budget__month-end': !$last,
                             'budget__month-row--zero': !month.categoryCache[category.id].balance,
-                            'budget__month-row--none': !month.categoryCache[category.id].balance && !month.categoryCache[category.id].outflow && !month.categories[category.id].budget}"
+                            'budget__month-row--none': !month.categoryCache[category.id].balance && !month.categoryCache[category.id].outflow && !month.categoryCache[category.id].outflowCount && !month.categories[category.id].budget}"
               overspending-select
               overspending-disabled="!(month.categoryCache[category.id] && month.categoryCache[category.id].balance < 0)"
               ng-model="month.categories[category.id].overspending"
