@@ -141,9 +141,6 @@ angular
                     gridLines: {
                       display: false,
                     },
-                    labels: {
-                      show: true,
-                    },
                     ticks: {
                       callback: (date) => {
                         return capitalize(dateFilter(date, "MMM ''yy"));
@@ -159,9 +156,6 @@ angular
                     id: "y-axis-1",
                     gridLines: {
                       display: true,
-                    },
-                    labels: {
-                      show: true,
                     },
                     ticks: {
                       beginAtZero: true,

@@ -37,6 +37,10 @@ jobs:
         run: pnpm build
       - name: Test api
         run: pnpm --filter financier-api test
+      - name: Install Playwright Chromium
+        run: pnpm exec playwright install --with-deps chromium
+      - name: Run browser E2E smoke tests
+        run: pnpm run test:e2e
       - uses: actions/upload-artifact@v7
         with:
           name: dist
