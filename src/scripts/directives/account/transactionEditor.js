@@ -5,6 +5,39 @@ import noChangeValueSplitTransferHtml from "../../../views/modal/noChangeValueSp
 import noChangePayeeSplitTransferHtml from "../../../views/modal/noChangePayeeSplitTransfer.html?raw";
 import noTransferAndSplitHtml from "../../../views/modal/noTransferAndSplit.html?raw";
 
+export function validateSplits(value, splits) {
+  return (
+    (value || 0) ===
+    splits.reduce((prev, curr) => prev + (curr.value.value || 0), 0)
+  );
+}
+
+export function createValueGetterSetter(initialValue) {
+  return {
+    value: initialValue || 0,
+    get outflow() {
+      if (this.value < 0) {
+        return Math.abs(this.value);
+      }
+
+      return undefined;
+    },
+    set outflow(v) {
+      this.value = v ? -v : 0;
+    },
+    get inflow() {
+      if (this.value > 0) {
+        return this.value;
+      }
+
+      return undefined;
+    },
+    set inflow(v) {
+      this.value = v || 0;
+    },
+  };
+}
+
 angular
   .module("financier")
   .directive(
@@ -258,13 +291,6 @@ angular
               }
             }
 
-            function validateSplits(value, splits) {
-              return (
-                value ===
-                splits.reduce((prev, curr) => prev + curr.value.value, 0)
-              );
-            }
-
             function savePayee(transaction, payee, account, transferAccount) {
               if (payee.constructorName === "Payee") {
                 if (payee.id !== transaction.payee) {
@@ -453,32 +479,6 @@ angular
               if (transaction._data.transfer) {
                 transaction._data.transfer = null;
               }
-            }
-
-            function createValueGetterSetter(initialValue) {
-              return {
-                value: initialValue,
-                get outflow() {
-                  if (this.value < 0) {
-                    return Math.abs(this.value);
-                  }
-
-                  return undefined;
-                },
-                set outflow(v) {
-                  this.value = -v;
-                },
-                get inflow() {
-                  if (this.value > 0) {
-                    return this.value;
-                  }
-
-                  return undefined;
-                },
-                set inflow(v) {
-                  this.value = v;
-                },
-              };
             }
 
             this.submitAndAddAnother = () => {
