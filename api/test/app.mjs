@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
+import http from "node:http";
 import os from "node:os";
 import path from "node:path";
 import { after, before, describe, it } from "node:test";
@@ -9,11 +10,13 @@ import { createApp, prepareHtmlTemplate } from "../app.js";
 const FIXTURE_INDEX_HTML = `<!doctype html>
 <html>
   <head>
+    <!-- <script src="/commented.js"></script> -->
     <link rel="icon" href="/icons/favicon.ico" />
+    <link data-rel="stylesheet" rel="manifest" href="/manifest.webmanifest">
     <link rel="modulepreload" crossorigin href="/assets/runtime.js">
     <link rel="stylesheet" crossorigin href="/assets/index.css">
     <style>body { margin: 0; }</style>
-    <script type="module" crossorigin src="/assets/index.js"></script>
+    <script type="module" crossorigin data-nonce="keep" src="/assets/index.js"></script>
     <script id="vite-plugin-pwa:register-sw" src="/registerSW.js"></script>
     <style>@font-face{font-family:Lato;src:url(/assets/lato.woff2)}</style>
   </head>
@@ -27,6 +30,7 @@ async function startServer(dirs) {
   });
   const { port } = server.address();
   return {
+    port,
     baseUrl: `http://127.0.0.1:${port}`,
     close: () =>
       new Promise((resolve, reject) =>
@@ -35,15 +39,40 @@ async function startServer(dirs) {
   };
 }
 
+function rawGet(port, rawPath) {
+  return new Promise((resolve, reject) => {
+    const req = http.request(
+      { host: "127.0.0.1", port, path: rawPath, method: "GET" },
+      (res) => {
+        let body = "";
+        res.setEncoding("utf8");
+        res.on("data", (chunk) => {
+          body += chunk;
+        });
+        res.on("end", () => {
+          resolve({
+            status: res.statusCode,
+            headers: new Headers(res.headers),
+            body,
+          });
+        });
+      },
+    );
+    req.on("error", reject);
+    req.end();
+  });
+}
+
 describe("prepareHtmlTemplate", () => {
-  it("adds nonce placeholder to scripts, styles, and stylesheet links only", () => {
+  it("adds nonce placeholder to scripts, styles, stylesheet links, and modulepreload links only", () => {
     const template = prepareHtmlTemplate(FIXTURE_INDEX_HTML);
 
+    assert.match(template, /<!-- <script src="\/commented\.js"><\/script> -->/);
     assert.match(template, /<style nonce="__FINANCIER_CSP_NONCE__">body \{/);
     assert.match(template, /<style nonce="__FINANCIER_CSP_NONCE__">@font-face/);
     assert.match(
       template,
-      /<script type="module" crossorigin src="\/assets\/index\.js" nonce="__FINANCIER_CSP_NONCE__"><\/script>/,
+      /<script type="module" crossorigin data-nonce="keep" src="\/assets\/index\.js" nonce="__FINANCIER_CSP_NONCE__"><\/script>/,
     );
     assert.match(
       template,
@@ -53,10 +82,14 @@ describe("prepareHtmlTemplate", () => {
       template,
       /<link rel="stylesheet" crossorigin href="\/assets\/index\.css" nonce="__FINANCIER_CSP_NONCE__">/,
     );
+    assert.match(
+      template,
+      /<link rel="modulepreload" crossorigin href="\/assets\/runtime\.js" nonce="__FINANCIER_CSP_NONCE__">/,
+    );
     assert.match(template, /<link rel="icon" href="\/icons\/favicon\.ico" \/>/);
     assert.match(
       template,
-      /<link rel="modulepreload" crossorigin href="\/assets\/runtime\.js">/,
+      /<link data-rel="stylesheet" rel="manifest" href="\/manifest\.webmanifest">/,
     );
   });
 });
@@ -107,9 +140,9 @@ describe("financier-api HTTP server", () => {
     assert.match(csp, new RegExp(`style-src 'nonce-${escapedNonce}' 'self'`));
     assert.ok(!body.includes("__FINANCIER_CSP_NONCE__"));
 
-    const expectedNoncedTags = 5;
+    const expectedNoncedTags = 6;
     const nonceMatches = body.matchAll(
-      new RegExp(`nonce="${escapedNonce}"`, "g"),
+      new RegExp(`\\snonce="${escapedNonce}"`, "g"),
     );
     assert.equal([...nonceMatches].length, expectedNoncedTags);
 
@@ -128,16 +161,25 @@ describe("financier-api HTTP server", () => {
     assert.notEqual(nonce1, nonce2);
   });
 
-  it("does not allow /index.html to bypass CSP or no-cache", async () => {
-    const res = await fetch(`${server.baseUrl}/index.html`);
-    const body = await res.text();
-    assertValidCspHtmlResponse(res, body);
+  it("does not allow /index.html or encoded/normalized variants to bypass CSP or no-cache", async () => {
+    for (const reqPath of [
+      "/index.html",
+      "/index.html?__WB_REVISION__=abc123",
+      "/INDEX.HTML",
+      "/%69ndex.html",
+      "//index.html",
+      "/./index.html",
+      "/assets/../index.html",
+      "/%2e/index.html",
+    ]) {
+      const res = await rawGet(server.port, reqPath);
+      assertValidCspHtmlResponse(res, res.body);
+    }
+  });
 
-    const resWithRevision = await fetch(
-      `${server.baseUrl}/index.html?__WB_REVISION__=abc123`,
-    );
-    const bodyWithRevision = await resWithRevision.text();
-    assertValidCspHtmlResponse(resWithRevision, bodyWithRevision);
+  it("returns 400 for malformed percent-encoding", async () => {
+    const res = await rawGet(server.port, "/%E0%A4%A");
+    assert.equal(res.status, 400);
   });
 
   it("serves SPA client routes with CSP and nonces", async () => {
@@ -182,7 +224,7 @@ if (fs.existsSync(path.join(builtDistDir, "index.html"))) {
       if (server) await server.close();
     });
 
-    it("injects matching nonces into every script, style, and stylesheet link in built dist/index.html", async () => {
+    it("injects matching nonces into every script, style, stylesheet, and modulepreload link in built dist/index.html", async () => {
       const res = await fetch(`${server.baseUrl}/index.html`);
       const body = await res.text();
       assert.equal(res.status, 200);
@@ -196,8 +238,10 @@ if (fs.existsSync(path.join(builtDistDir, "index.html"))) {
 
       const scripts = [...body.matchAll(/<script\b[^>]*>/gi)];
       const styles = [...body.matchAll(/<style\b[^>]*>/gi)];
-      const stylesheets = [
-        ...body.matchAll(/<link\b[^>]*rel=["']?stylesheet["']?[^>]*>/gi),
+      const noncedLinks = [
+        ...body.matchAll(
+          /<link\b[^>]*\srel=["']?(?:stylesheet|modulepreload)["']?[^>]*>/gi,
+        ),
       ];
 
       assert.ok(
@@ -209,13 +253,13 @@ if (fs.existsSync(path.join(builtDistDir, "index.html"))) {
         "expected inline loader and webfont style tags",
       );
       assert.ok(
-        stylesheets.length >= 1,
-        "expected bundled CSS stylesheet link",
+        noncedLinks.length >= 2,
+        "expected bundled CSS stylesheet and modulepreload links",
       );
 
-      for (const [tag] of [...scripts, ...styles, ...stylesheets]) {
+      for (const [tag] of [...scripts, ...styles, ...noncedLinks]) {
         assert.ok(
-          tag.includes(`nonce="${nonce}"`),
+          tag.includes(` nonce="${nonce}"`),
           `expected nonce on tag: ${tag}`,
         );
       }
