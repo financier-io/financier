@@ -1,15 +1,18 @@
 // Lazy loading of Stripe.js
 
 angular.module("financier").factory("stripeLazyLoader", ($q) => {
-  var deferred = $q.defer();
+  const deferred = $q.defer();
 
-  // Load Google map API script
   function loadScript() {
     // Use global document since Angular's $document is weak
-    var script = document.createElement("script");
+    const script = document.createElement("script");
     script.src = "https://js.stripe.com/v2/";
     script.onload = () => {
       deferred.resolve();
+    };
+    script.onerror = () => {
+      script.remove();
+      deferred.reject(new Error("Failed to load Stripe.js"));
     };
 
     document.body.appendChild(script);

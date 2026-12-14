@@ -293,6 +293,7 @@
   "BACKUP_BUDGET": "Còpia de seguretat del pressupost",
   "BACKUP_NAME": "{{name}} (Còpia de seguretat {{date}})",
   "BACKUP_FILE_CORRUPTED": "El fitxer de còpia de seguretat està danyat.",
+  "HEAT_MAP": "Mapa de calor",
   "LAST_12_MONTHS": "Últims 12 mesos",
   "BACK_TO_WEBSITE": "Torna a financier.io",
   "VERSION_INFORMATION": "Versió {{number}} ({{date}})",
