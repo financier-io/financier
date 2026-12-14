@@ -42,7 +42,7 @@ angular.module("financier").directive("creditCardExpirationSpaces", () => {
         // If we don't have Stripe global, just don't use the stripe validator
         if (
           !value.length ||
-          !window.Stripe ||
+          !window.Stripe?.card ||
           window.Stripe.card.validateExpiry(value)
         ) {
           element.addClass("credit-card__expiry--valid");

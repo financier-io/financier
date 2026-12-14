@@ -55,7 +55,7 @@ function escapeHtmlString(str) {
   return String(str).replace(/[&<>"']/g, (ch) => HTML_ESCAPE_MAP[ch]);
 }
 
-function escapeTranslationParams(value, seen = new WeakSet()) {
+function escapeTranslationParams(value, seen = new WeakMap()) {
   if (
     value == null ||
     typeof value === "number" ||
@@ -67,16 +67,28 @@ function escapeTranslationParams(value, seen = new WeakSet()) {
 
   if (typeof value === "object") {
     if (seen.has(value)) {
-      return value;
+      return seen.get(value);
     }
-    seen.add(value);
+
     if (Array.isArray(value)) {
-      return value.map((item) => escapeTranslationParams(item, seen));
+      const result = [];
+      seen.set(value, result);
+      for (let i = 0; i < value.length; i++) {
+        result[i] = escapeTranslationParams(value[i], seen);
+      }
+      return result;
     }
-    const result = {};
+
+    const result = Object.create(null);
+    seen.set(value, result);
     for (const [key, val] of Object.entries(value)) {
       if (typeof val !== "function") {
-        result[key] = escapeTranslationParams(val, seen);
+        Object.defineProperty(result, key, {
+          value: escapeTranslationParams(val, seen),
+          enumerable: true,
+          writable: true,
+          configurable: true,
+        });
       }
     }
     return result;
@@ -91,9 +103,13 @@ export function loadAngularLocale(rawLanguage, { importLocale, applyLocale }) {
     language = "es-419";
   }
 
-  const candidates = [language];
-  if (language.includes("-")) {
-    candidates.push(language.split("-")[0]);
+  const candidates = [];
+  const parts = language.split("-").filter(Boolean);
+  for (let len = parts.length; len >= 1; len--) {
+    const candidate = parts.slice(0, len).join("-");
+    if (!candidates.includes(candidate)) {
+      candidates.push(candidate);
+    }
   }
   if (!candidates.includes("en-us")) {
     candidates.push("en-us");
@@ -461,5 +477,5 @@ financier.run(function ($translate, tmhDynamicLocale, tmhDynamicLocaleCache) {
       tmhDynamicLocaleCache.put(locale, getInjectedLocale());
       tmhDynamicLocale.set(locale);
     },
-  });
+  }).catch(() => {});
 });

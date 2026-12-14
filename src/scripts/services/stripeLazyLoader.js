@@ -1,9 +1,20 @@
 // Lazy loading of Stripe.js
 
 angular.module("financier").factory("stripeLazyLoader", ($q) => {
-  const deferred = $q.defer();
+  let pendingPromise = null;
 
-  function loadScript() {
+  function load() {
+    if (window.Stripe) {
+      return $q.resolve();
+    }
+
+    if (pendingPromise) {
+      return pendingPromise;
+    }
+
+    const deferred = $q.defer();
+    pendingPromise = deferred.promise;
+
     // Use global document since Angular's $document is weak
     const script = document.createElement("script");
     script.src = "https://js.stripe.com/v2/";
@@ -12,13 +23,14 @@ angular.module("financier").factory("stripeLazyLoader", ($q) => {
     };
     script.onerror = () => {
       script.remove();
+      pendingPromise = null;
       deferred.reject(new Error("Failed to load Stripe.js"));
     };
 
     document.body.appendChild(script);
+
+    return pendingPromise;
   }
 
-  loadScript();
-
-  return deferred.promise;
+  return { load };
 });

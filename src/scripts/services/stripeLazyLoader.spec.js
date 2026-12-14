@@ -1,50 +1,74 @@
 describe("stripeLazyLoader", () => {
   afterEach(() => {
+    delete window.Stripe;
     document
       .querySelectorAll('script[src="https://js.stripe.com/v2/"]')
       .forEach((el) => el.remove());
   });
 
-  it("resolves when Stripe.js finishes loading", async () => {
+  it("resolves when Stripe.js finishes loading and reuses the in-flight promise", () => {
     angular.mock.module("financier");
 
-    let resolved = false;
+    let resolvedCount = 0;
     inject((stripeLazyLoader, $rootScope) => {
-      stripeLazyLoader.then(() => {
-        resolved = true;
+      const p1 = stripeLazyLoader.load();
+      const p2 = stripeLazyLoader.load();
+      expect(p2).toBe(p1);
+
+      p1.then(() => {
+        resolvedCount += 1;
+      });
+      p2.then(() => {
+        resolvedCount += 1;
       });
 
-      const script = document.querySelector(
+      const scripts = document.querySelectorAll(
         'script[src="https://js.stripe.com/v2/"]',
       );
-      expect(script).not.toBeNull();
-      script.onload();
+      expect(scripts.length).toBe(1);
+      scripts[0].onload();
       $rootScope.$digest();
     });
 
-    expect(resolved).toBe(true);
+    expect(resolvedCount).toBe(2);
   });
 
-  it("rejects and removes the script tag when Stripe.js fails to load", async () => {
+  it("rejects, removes the failed script tag, and allows retrying later", () => {
     angular.mock.module("financier");
 
     let caughtError = null;
+    let retriedResolved = false;
+
     inject((stripeLazyLoader, $rootScope) => {
-      stripeLazyLoader.catch((err) => {
+      stripeLazyLoader.load().catch((err) => {
         caughtError = err;
       });
 
-      const script = document.querySelector(
+      const firstScript = document.querySelector(
         'script[src="https://js.stripe.com/v2/"]',
       );
-      expect(script).not.toBeNull();
-      script.onerror();
+      expect(firstScript).not.toBeNull();
+      firstScript.onerror();
+      $rootScope.$digest();
+
+      expect(caughtError).toBeInstanceOf(Error);
+      expect(
+        document.querySelector('script[src="https://js.stripe.com/v2/"]'),
+      ).toBeNull();
+
+      // Retry after transient failure
+      stripeLazyLoader.load().then(() => {
+        retriedResolved = true;
+      });
+
+      const secondScript = document.querySelector(
+        'script[src="https://js.stripe.com/v2/"]',
+      );
+      expect(secondScript).not.toBeNull();
+      secondScript.onload();
       $rootScope.$digest();
     });
 
-    expect(caughtError).toBeInstanceOf(Error);
-    expect(
-      document.querySelector('script[src="https://js.stripe.com/v2/"]'),
-    ).toBeNull();
+    expect(retriedResolved).toBe(true);
   });
 });

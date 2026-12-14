@@ -29,6 +29,26 @@ describe("app.module", () => {
       expect(el.text()).toContain('<img src=x onerror=alert(1)> & "test"');
     });
 
+    it("escapes shared and circular parameter object references without bypassing", inject((
+      $translateSanitization,
+    ) => {
+      const shared = { label: "<img src=x onerror=alert(1)>" };
+      shared.self = shared;
+
+      const sanitized = $translateSanitization.sanitize(
+        { a: shared, b: shared },
+        "params",
+        undefined,
+        "service",
+      );
+
+      expect(sanitized.a.label).toBe("&lt;img src=x onerror=alert(1)&gt;");
+      expect(sanitized.b.label).toBe("&lt;img src=x onerror=alert(1)&gt;");
+      expect(sanitized.a.self).toBe(sanitized.a);
+      expect(sanitized.b).toBe(sanitized.a);
+      expect(sanitized.b.self.label).toBe("&lt;img src=x onerror=alert(1)&gt;");
+    }));
+
     it("preserves intentional HTML in translation strings while escaping parameters", () => {
       const scope = $rootScope.$new();
       scope.category = "<b>Food & Drink</b>";
@@ -130,6 +150,34 @@ describe("app.module", () => {
 
       expect(attempted).toEqual(["es-419", "es"]);
       expect(applied).toEqual(["es"]);
+    });
+
+    it("progressively strips 3-part BCP 47 subtags before falling back to en-us", async () => {
+      const attempted = [];
+      const applied = [];
+      const logSpy = vi.spyOn(console, "log").mockImplementation(() => {});
+      const errSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+
+      try {
+        await loadAngularLocale("zh-Hant-US", {
+          importLocale: (locale) => {
+            attempted.push(locale);
+            if (locale === "zh-hant") {
+              return Promise.resolve({ default: () => {} });
+            }
+            return Promise.reject(new Error(`Missing ${locale}`));
+          },
+          applyLocale: (locale) => {
+            applied.push(locale);
+          },
+        });
+      } finally {
+        logSpy.mockRestore();
+        errSpy.mockRestore();
+      }
+
+      expect(attempted).toEqual(["zh-hant-us", "zh-hant"]);
+      expect(applied).toEqual(["zh-hant"]);
     });
   });
 });
