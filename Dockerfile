@@ -1,4 +1,4 @@
-FROM node:26.12.1-slim AS deps
+FROM node:26.15.1-slim AS deps
 
 RUN npm install --global corepack@0.36.0 && corepack enable
 
@@ -10,7 +10,7 @@ COPY ./api/package.json ./api/pnpm-lock.yaml ./api/pnpm-workspace.yaml ./
 
 RUN pnpm install --prod --frozen-lockfile
 
-FROM node:26.12.1-slim
+FROM node:26.15.1-slim
 
 WORKDIR /financier
 
