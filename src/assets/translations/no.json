@@ -381,5 +381,7 @@
   "REMOVE_PASSKEY_CONFIRM_MESSAGE": "Er du sikker på at du vil fjerne \"{{name}}\"?",
   "REMOVE_PASSWORD_TITLE": "Fjern passord",
   "ACCOUNT_SIGNIN_REQUIRED": "Logg inn på kontoen din for å administrere e-post, passnøkler og passord.",
-  "DELETE_ACCOUNT_SECTION_DESCRIPTION": "Slett kontoen din permanent, avslutt abonnementet og slett synkroniserte data fra serverne våre."
+  "DELETE_ACCOUNT_SECTION_DESCRIPTION": "Slett kontoen din permanent, avslutt abonnementet og slett synkroniserte data fra serverne våre.",
+  "RENAME_PASSKEY": "Gi passnøkkelen nytt navn",
+  "PASSKEY_NAME": "Navn på passnøkkel"
 }

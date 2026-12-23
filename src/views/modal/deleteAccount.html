@@ -1,10 +1,8 @@
 <h2>{{'CONFIRM_DELETE_ACCOUNT' | translate}}</h2>
-<p translate="DELETE_ACCOUNT_DESCRIPTION"></p>
 
-<form
-  name="deleteAccountForm"
-  ng-submit="confirmText === ('DELETE_ACCOUNT_CONFIRM_PHRASE' | translate) && confirm()"
->
+<form name="deleteAccountCtrl.form" ng-submit="deleteAccountCtrl.submit()">
+  <p translate="DELETE_ACCOUNT_DESCRIPTION"></p>
+
   <label>
     <span
       translate="DELETE_ACCOUNT_TYPE_TO_CONFIRM"
@@ -12,23 +10,51 @@
     ></span>
     <input
       type="text"
-      ng-model="confirmText"
+      name="confirmText"
+      autofocus
+      ng-model="deleteAccountCtrl.confirmText"
+      ng-disabled="deleteAccountCtrl.loading"
       ng-trim="false"
       autocomplete="off"
       autocorrect="off"
       autocapitalize="off"
       spellcheck="false"
+      required
     />
   </label>
 
+  <reauth-fields
+    has-password="deleteAccountCtrl.hasPassword"
+    can-use-passkey="deleteAccountCtrl.canUsePasskey"
+    method="deleteAccountCtrl.method"
+    current-password="deleteAccountCtrl.currentPassword"
+    disabled="deleteAccountCtrl.loading"
+    form="deleteAccountCtrl.form"
+    on-method-change="deleteAccountCtrl.error = null"
+  ></reauth-fields>
+
+  <div
+    class="message message--main"
+    role="alert"
+    ng-if="deleteAccountCtrl.error"
+  >
+    {{deleteAccountCtrl.error | translate}}
+  </div>
+
   <footer>
     <button
+      type="submit"
       class="danger"
-      ng-disabled="confirmText !== ('DELETE_ACCOUNT_CONFIRM_PHRASE' | translate)"
+      ladda="deleteAccountCtrl.loading"
+      ng-disabled="deleteAccountCtrl.form.$invalid || deleteAccountCtrl.confirmText !== ('DELETE_ACCOUNT_CONFIRM_PHRASE' | translate) || deleteAccountCtrl.loading"
     >
       {{'DELETE_ACCOUNT' | translate}}
     </button>
-    <button type="button" ng-click="closeThisDialog()">
+    <button
+      type="button"
+      ng-disabled="deleteAccountCtrl.loading"
+      ng-click="closeThisDialog()"
+    >
       {{'CANCEL' | translate}}
     </button>
   </footer>

@@ -4,7 +4,7 @@ describe("requestChangeEmailCtrl", () => {
   let $q;
   let scope;
   let User;
-  let onStepUpExpired;
+  let Passkey;
 
   beforeEach(angular.mock.module("financier"));
   beforeEach(inject((_$controller_, _$rootScope_, _$q_) => {
@@ -13,10 +13,21 @@ describe("requestChangeEmailCtrl", () => {
     $q = _$q_;
 
     scope = $rootScope.$new();
-    scope.closeThisDialog = vi.fn();
-    onStepUpExpired = vi.fn();
     User = {
       requestChangeEmail: vi.fn(() => $q.when()),
+    };
+    Passkey = {
+      cancelPending: vi.fn(),
+      isUserCanceledError: vi.fn((err) => err?.name === "NotAllowedError"),
+      isUnsupportedAuthenticatorError: vi.fn(
+        (err) => err?.name === "ConstraintError",
+      ),
+      stepUpWithPasskey: vi.fn(() =>
+        $q.when({ stepUpToken: "stepup-pk-1", method: "passkey" }),
+      ),
+      stepUpWithPassword: vi.fn(() =>
+        $q.when({ stepUpToken: "stepup-pwd-1", method: "password" }),
+      ),
     };
   }));
 
@@ -24,39 +35,53 @@ describe("requestChangeEmailCtrl", () => {
     scope?.$destroy();
   });
 
-  function createCtrl() {
+  function createCtrl({ hasPassword = true, canUsePasskey = true } = {}) {
     return $controller("requestChangeEmailCtrl", {
       $scope: scope,
       User,
+      Passkey,
       currentEmail: "old@example.com",
-      stepUpToken: "step-up-token-1",
-      onStepUpExpired,
+      hasPassword,
+      canUsePasskey,
     });
   }
 
-  it("closes modal and invokes onStepUpExpired on stepUpRequired instead of trapping user in a dead submit loop", () => {
-    User.requestChangeEmail.mockImplementationOnce(() =>
-      $q.reject({ status: 401, data: { errorMessage: "stepUpRequired" } }),
-    );
-    const ctrl = createCtrl();
+  it("verifies via passkey on submit and sends X-Step-Up-Token on requestChangeEmail", () => {
+    const ctrl = createCtrl({ hasPassword: false, canUsePasskey: true });
+    expect(ctrl.method).toBe("passkey");
 
     scope.$apply(() => ctrl.submit("new@example.com"));
+    expect(Passkey.stepUpWithPasskey).toHaveBeenCalledTimes(1);
     expect(User.requestChangeEmail).toHaveBeenCalledWith("new@example.com", {
-      stepUpToken: "step-up-token-1",
+      stepUpToken: "stepup-pk-1",
     });
-    expect(onStepUpExpired).toHaveBeenCalledTimes(1);
-    expect(scope.closeThisDialog).toHaveBeenCalledTimes(1);
+    expect(ctrl.success).toBe(true);
+    expect(ctrl.newEmail).toBe("new@example.com");
   });
 
-  it("maps 429 rate limits and unknown 500 errorMessage values to visible error keys", () => {
-    const ctrl = createCtrl();
+  it("verifies via current password inside the same modal for password-only accounts and maps errors cleanly", () => {
+    const ctrl = createCtrl({ hasPassword: true, canUsePasskey: false });
+    expect(ctrl.method).toBe("current");
 
+    // Wrong current password keeps modal open and shows error.
+    Passkey.stepUpWithPassword.mockImplementationOnce(() =>
+      $q.reject({
+        status: 401,
+        data: { errorMessage: "invalidCurrentPassword" },
+      }),
+    );
+    ctrl.currentPassword = "wrong-password";
+    scope.$apply(() => ctrl.submit("new@example.com"));
+    expect(ctrl.error).toBe("INVALID_CURRENT_PASSWORD");
+    expect(User.requestChangeEmail).not.toHaveBeenCalled();
+
+    // Rate limit and 500 map to clear translation keys.
     User.requestChangeEmail.mockImplementationOnce(() =>
       $q.reject({ status: 429, data: { errorMessage: "emailRateLimited" } }),
     );
+    ctrl.currentPassword = "good-password";
     scope.$apply(() => ctrl.submit("new@example.com"));
-    expect(ctrl.error).toBe("rateLimited");
-    expect(ctrl.formDisabled).toBe(false);
+    expect(ctrl.error).toBe("TOO_MANY_ACCOUNT_REQUESTS");
 
     User.requestChangeEmail.mockImplementationOnce(() =>
       $q.reject({
@@ -65,12 +90,28 @@ describe("requestChangeEmailCtrl", () => {
       }),
     );
     scope.$apply(() => ctrl.submit("new@example.com"));
-    expect(ctrl.error).toBe("GENERAL");
+    expect(ctrl.error).toBe("INTERNAL_ERROR");
 
     User.requestChangeEmail.mockImplementationOnce(() =>
       $q.reject({ status: 422, data: { errorMessage: "existingEmail" } }),
     );
     scope.$apply(() => ctrl.submit("taken@example.com"));
-    expect(ctrl.error).toBe("existingEmail");
+    expect(ctrl.error).toBe("EMAIL_ADDRESS_ALREADY_REGISTERED");
+
+    // Successful password reauth clears currentPassword from scope.
+    scope.$apply(() => ctrl.submit("fresh@example.com"));
+    expect(ctrl.success).toBe(true);
+    expect(ctrl.currentPassword).toBe("");
+  });
+
+  it("maps unsupported authenticator error during passkey step-up", () => {
+    const ctrl = createCtrl({ hasPassword: false, canUsePasskey: true });
+    Passkey.stepUpWithPasskey.mockImplementationOnce(() =>
+      $q.reject(
+        Object.assign(new Error("uv unsupported"), { name: "ConstraintError" }),
+      ),
+    );
+    scope.$apply(() => ctrl.submit("new@example.com"));
+    expect(ctrl.error).toBe("PASSKEY_AUTHENTICATOR_UNSUPPORTED");
   });
 });

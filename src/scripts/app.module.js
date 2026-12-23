@@ -209,8 +209,7 @@ financier.config(
     $stateProvider
       .state("user", {
         abstract: true,
-        template:
-          '<div ui-view class="full-height view-transition__fade"></div>',
+        template: '<div ui-view class="full-height"></div>',
         controller: "userCtrl as userCtrl",
       })
       .state("user.verifyEmail", {

@@ -381,5 +381,7 @@
   "REMOVE_PASSKEY_CONFIRM_MESSAGE": "Voulez-vous vraiment supprimer \"{{name}}\" ?",
   "REMOVE_PASSWORD_TITLE": "Supprimer le mot de passe",
   "ACCOUNT_SIGNIN_REQUIRED": "Connectez-vous à votre compte pour gérer votre e-mail, vos clés d'accès et votre mot de passe.",
-  "DELETE_ACCOUNT_SECTION_DESCRIPTION": "Supprimez définitivement votre compte, annulez votre abonnement et effacez vos données synchronisées de nos serveurs."
+  "DELETE_ACCOUNT_SECTION_DESCRIPTION": "Supprimez définitivement votre compte, annulez votre abonnement et effacez vos données synchronisées de nos serveurs.",
+  "RENAME_PASSKEY": "Renommer la clé d'accès",
+  "PASSKEY_NAME": "Nom de la clé d'accès"
 }

@@ -381,5 +381,7 @@
   "REMOVE_PASSKEY_CONFIRM_MESSAGE": "Är du säker på att du vill ta bort \"{{name}}\"?",
   "REMOVE_PASSWORD_TITLE": "Ta bort lösenord",
   "ACCOUNT_SIGNIN_REQUIRED": "Logga in på ditt konto för att hantera e-post, passkeys och lösenord.",
-  "DELETE_ACCOUNT_SECTION_DESCRIPTION": "Radera ditt konto permanent, avsluta din prenumeration och ta bort synkroniserad data från våra servrar."
+  "DELETE_ACCOUNT_SECTION_DESCRIPTION": "Radera ditt konto permanent, avsluta din prenumeration och ta bort synkroniserad data från våra servrar.",
+  "RENAME_PASSKEY": "Byt namn på passkey",
+  "PASSKEY_NAME": "Namn på passkey"
 }

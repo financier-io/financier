@@ -43,6 +43,7 @@ import "./directives/collapse.js";
 import "./directives/editAccount.js";
 import "./directives/editAllAccounts.js";
 import "./directives/logout.js";
+import "./directives/reauthFields.js";
 import "./directives/quickBudget.js";
 import "./directives/quickBudgetOne.js";
 import "./directives/touchStart.js";
