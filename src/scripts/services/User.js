@@ -55,11 +55,15 @@ angular.module("financier").factory("User", ($http) => {
         .post("/manage/users/forgot/reset", { token, password })
         .then((d) => d.data);
     },
-    requestChangeEmail: (email) => {
+    requestChangeEmail: (email, { stepUpToken } = {}) => {
       return $http
-        .post("/manage/users/account/change-email", {
-          email: email.toLowerCase(),
-        })
+        .post(
+          "/manage/users/account/change-email",
+          {
+            email: email.toLowerCase(),
+          },
+          stepUpToken ? { headers: { "X-Step-Up-Token": stepUpToken } } : {},
+        )
         .then((d) => d.data);
     },
     confirmChangeEmail: (token) => {
@@ -67,8 +71,13 @@ angular.module("financier").factory("User", ($http) => {
         .post("/manage/users/account/change-email/confirm", { token })
         .then((d) => d.data);
     },
-    deleteAccount: () => {
-      return $http.delete("/manage/users/account").then((d) => d.data);
+    deleteAccount: ({ stepUpToken } = {}) => {
+      return $http
+        .delete(
+          "/manage/users/account",
+          stepUpToken ? { headers: { "X-Step-Up-Token": stepUpToken } } : {},
+        )
+        .then((d) => d.data);
     },
   };
 });

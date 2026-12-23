@@ -346,16 +346,42 @@ test("first-class Level 2 passkey signup, verification, discoverable sign-in, de
   await expect.poll(() => authVerifyCount).toBe(1);
   await expect(page.locator(".ngdialog")).toHaveCount(0);
 
-  // Header shows user email dropdown; clicking Manage account navigates to /account
+  // Header shows user email dropdown; logged-in / hides Billing (moved to /account)
   await expect(page.locator(".budgets-header__account")).toContainText(email);
+  await expect(
+    page.locator(".budgets__title", { hasText: "Billing" }),
+  ).toHaveCount(0);
   await page.locator(".budgets-header__account").click();
   await page.locator(".dropdown__item", { hasText: "Manage account" }).click();
   await expect(page).toHaveURL(/\/account$/);
 
+  // Billing section now lives on /account alongside Account, Passkeys & security, and Delete account
+  await expect(
+    page.locator(".budgets__title", { hasText: "Billing" }),
+  ).toBeVisible();
   await expect(page.locator(".account-settings__passkey-name")).toContainText(
     "Chromium Virtual Key",
   );
   await expect(page.getByText("No password set.")).toBeVisible();
+
+  // Change email requires step-up reauth and sends X-Step-Up-Token header
+  let changeEmailStepUpHeader = null;
+  await page.route("**/manage/users/account/change-email", (route) => {
+    changeEmailStepUpHeader = route.request().headers()["x-step-up-token"];
+    return route.fulfill({ status: 202, body: "" });
+  });
+  await page.getByRole("button", { name: "Change email" }).click();
+  await expect(page.locator(".ngdialog h2")).toContainText("Change email");
+  await page
+    .locator('.ngdialog input[name="email"]')
+    .fill("new-address@example.com");
+  await page.locator(".ngdialog button.primary").click();
+  await expect.poll(() => changeEmailStepUpHeader).toBe("e2e-step-up-token");
+  await expect(page.locator(".ngdialog")).toContainText(
+    "new-address@example.com",
+  );
+  await page.locator(".ngdialog button.primary", { hasText: "Close" }).click();
+  await expect(page.locator(".ngdialog")).toHaveCount(0);
 
   // Clicking Remove on the last passkey while passwordless shows a clear alert instead of disabling.
   await page
@@ -475,6 +501,31 @@ test("first-class Level 2 passkey signup, verification, discoverable sign-in, de
   await page.locator(".dropdown__item", { hasText: "Manage account" }).click();
   await expect(page).toHaveURL(/\/account$/);
   await expect(page.locator(".drop-open")).toHaveCount(0);
+
+  // Verify Delete account requires confirm phrase + fresh step-up reauth and sends X-Step-Up-Token
+  let deleteAccountStepUpHeader = null;
+  await page.route("**/manage/users/account", (route) => {
+    if (route.request().method() === "DELETE") {
+      deleteAccountStepUpHeader = route.request().headers()["x-step-up-token"];
+      signedIn = false;
+      return route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({ ok: true }),
+      });
+    }
+    return route.fallback();
+  });
+  await page.getByRole("button", { name: "Delete account" }).click();
+  await expect(
+    page.locator(".ngdialog.ngdialog-theme-default--danger"),
+  ).toHaveCount(1);
+  await page.locator('.ngdialog input[type="text"]').fill("delete my account");
+  await page
+    .locator(".ngdialog footer button.danger", { hasText: "Delete account" })
+    .click();
+  await expect.poll(() => deleteAccountStepUpHeader).toBe("e2e-step-up-token");
+  await expect(page).toHaveURL(/\/$/);
 
   // 6. Also test explicit "Use a passkey" button click (no conditional UI).
   signedIn = false;

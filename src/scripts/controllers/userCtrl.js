@@ -1,23 +1,12 @@
 import moment from "moment";
 import removeLocalDataHtml from "../../views/modal/removeLocalData.html?raw";
 import signinHtml from "../../views/modal/signin.html?raw";
-import requestChangeEmailHtml from "../../views/modal/requestChangeEmail.html?raw";
-import deleteAccountHtml from "../../views/modal/deleteAccount.html?raw";
 
 angular
   .module("financier")
   .controller(
     "userCtrl",
-    function (
-      $rootScope,
-      $scope,
-      User,
-      Passkey,
-      db,
-      ngDialog,
-      $timeout,
-      $state,
-    ) {
+    function ($rootScope, $scope, User, db, ngDialog, $timeout, $state) {
       $rootScope.loaded = true;
       this.loadingSubscription = true;
 
@@ -26,10 +15,16 @@ angular
           const s = $scope.$new({});
           s.addToken = this.addSource;
 
-          ngDialog.open({
-            template: '<credit-card add-token="addToken(token)"></credit-card>',
-            scope: s,
-          });
+          ngDialog
+            .open({
+              template:
+                '<credit-card add-token="addToken(token)"></credit-card>',
+              scope: s,
+              closeByNavigation: true,
+            })
+            .closePromise.finally(() => {
+              s.$destroy();
+            });
         };
 
         this.addSource = (token) => {
@@ -188,46 +183,6 @@ angular
 
       this.manageAccount = () => {
         $state.go("user.account");
-      };
-
-      this.changeEmail = () => {
-        ngDialog.open({
-          template: requestChangeEmailHtml,
-          controller: "requestChangeEmailCtrl as requestChangeEmailCtrl",
-          resolve: {
-            currentEmail: () => this.email,
-          },
-        });
-      };
-
-      this.deleteAccount = () => {
-        return ngDialog
-          .openConfirm({
-            template: deleteAccountHtml,
-            className:
-              "ngdialog-theme-default ngdialog-theme-default--danger modal",
-          })
-          .then(() => {
-            this.deleteAccountLoading = true;
-
-            // Once the backend deletes the account its remote database and
-            // session are gone, so we tear down sync and clear the session
-            // locally via logout(), dropping back to offline/free mode. Local
-            // budgets are intentionally left on the device.
-            return User.deleteAccount()
-              .then((res) => {
-                if (res && res.signal) {
-                  Passkey.syncSignals(res.signal, {
-                    updateUserDetails: false,
-                    syncCredentials: true,
-                  });
-                }
-                return this.logout();
-              })
-              .finally(() => {
-                this.deleteAccountLoading = false;
-              });
-          });
       };
 
       this.logoutAndRemove = () => {
