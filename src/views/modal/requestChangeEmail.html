@@ -33,7 +33,11 @@
     </div>
   </label>
 
-  <div class="message message--main" ng-if="requestChangeEmailCtrl.error">
+  <div
+    class="message message--main"
+    role="alert"
+    ng-if="requestChangeEmailCtrl.error"
+  >
     <span
       ng-if="requestChangeEmailCtrl.error === 'existingEmail'"
       translate="EMAIL_ADDRESS_ALREADY_REGISTERED"
@@ -45,6 +49,14 @@
     <span
       ng-if="requestChangeEmailCtrl.error === 'invalidEmail'"
       translate="INVALID_EMAIL_ADDRESS"
+    ></span>
+    <span
+      ng-if="requestChangeEmailCtrl.error === 'stepUpRequired'"
+      translate="STEP_UP_EXPIRED"
+    ></span>
+    <span
+      ng-if="requestChangeEmailCtrl.error === 'rateLimited'"
+      translate="TOO_MANY_ACCOUNT_REQUESTS"
     ></span>
     <span
       ng-if="requestChangeEmailCtrl.error === 'GENERAL'"

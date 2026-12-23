@@ -7,9 +7,11 @@ describe("accountSettingsCtrl", () => {
   let $q;
   let scope;
   let element;
+  let User;
   let Passkey;
   let ngDialog;
   let dialogCalls;
+  let openCalls;
 
   beforeEach(angular.mock.module("financier"));
   beforeEach(inject((_$controller_, _$compile_, _$rootScope_, _$q_) => {
@@ -18,8 +20,18 @@ describe("accountSettingsCtrl", () => {
     $rootScope = _$rootScope_;
     $q = _$q_;
     dialogCalls = [];
+    openCalls = [];
+
+    User = {
+      requestChangeEmail: vi.fn(() => $q.when()),
+      deleteAccount: vi.fn(() => $q.when({ ok: true })),
+    };
 
     ngDialog = {
+      open: vi.fn((opts) => {
+        openCalls.push(opts);
+        return { closePromise: $q.when() };
+      }),
       openConfirm: vi.fn((opts) => {
         const deferred = $q.defer();
         const dialogScope = opts.scope || $rootScope.$new();
@@ -46,6 +58,7 @@ describe("accountSettingsCtrl", () => {
     Passkey = {
       isSupported: vi.fn(() => true),
       cancelPending: vi.fn(),
+      syncSignals: vi.fn(),
       isUserCanceledError: vi.fn((err) => err?.name === "NotAllowedError"),
       isAlreadyRegisteredError: vi.fn(
         (err) =>
@@ -163,12 +176,11 @@ describe("accountSettingsCtrl", () => {
       email,
       isFree,
       signin: vi.fn(),
-      logout: vi.fn(),
+      logout: vi.fn(() => $q.when()),
       logoutAndRemove: vi.fn(),
-      changeEmail: vi.fn(),
-      deleteAccount: vi.fn(),
     };
     const ctrl = $controller("accountSettingsCtrl", {
+      User,
       Passkey,
       ngDialog,
       $q,
@@ -448,5 +460,70 @@ describe("accountSettingsCtrl", () => {
     scope.$apply(() => stepUpModal.submit());
     expect(ctrl.error).toBeNull();
     expect(ctrl.successMessage).toBe("PASSKEY_ADDED");
+  });
+
+  it("requires step-up reauth before opening Change email and forces fresh reauth before deleting account", () => {
+    const ctrl = mount();
+
+    // Change email runs passkey step-up and passes stepUpToken to requestChangeEmailCtrl
+    scope.$apply(() => ctrl.changeEmail());
+    expect(Passkey.stepUpWithPasskey).toHaveBeenCalledTimes(1);
+    expect(openCalls).toHaveLength(1);
+    expect(openCalls[0].controller).toContain("requestChangeEmailCtrl");
+    expect(openCalls[0].resolve.stepUpToken()).toBe("stepup-pk-1");
+    expect(openCalls[0].resolve.currentEmail()).toBe("user@example.com");
+
+    // Delete account opens danger confirm first, then forces FRESH step-up even with valid cache!
+    ctrl.deleteAccount();
+    expect(dialogCalls).toHaveLength(1);
+    expect(dialogCalls[0].opts.className).toContain(
+      "ngdialog-theme-default--danger",
+    );
+    expect(User.deleteAccount).not.toHaveBeenCalled();
+
+    User.deleteAccount.mockReturnValueOnce(
+      $q.when({
+        signal: {
+          rpId: "localhost",
+          userId: "u1",
+          allAcceptedCredentialIds: [],
+        },
+      }),
+    );
+    scope.$apply(() => dialogCalls[0].deferred.resolve());
+    expect(Passkey.stepUpWithPasskey).toHaveBeenCalledTimes(2);
+    expect(User.deleteAccount).toHaveBeenCalledWith({
+      stepUpToken: "stepup-pk-1",
+    });
+    expect(Passkey.syncSignals).toHaveBeenCalledTimes(1);
+    expect(scope.userCtrl.logout).toHaveBeenCalledTimes(1);
+  });
+
+  it("prompts via password step-up modal for Change email and Delete account on password-only accounts", () => {
+    Passkey.getSecurity.mockReturnValueOnce(
+      $q.when({ hasPassword: true, passkeys: [] }),
+    );
+    const ctrl = mount();
+
+    // Change email opens Confirm your password modal first
+    scope.$apply(() => ctrl.changeEmail());
+    expect(dialogCalls).toHaveLength(1);
+    expect(openCalls).toHaveLength(0);
+    dialogCalls[0].modalCtrl.password = "my-secret-password";
+    scope.$apply(() => dialogCalls[0].modalCtrl.submit());
+    expect(openCalls).toHaveLength(1);
+    expect(openCalls[0].resolve.stepUpToken()).toBe("stepup-pwd-1");
+
+    // Delete account opens danger confirm, then forces fresh Confirm your password modal
+    ctrl.deleteAccount();
+    expect(dialogCalls).toHaveLength(2);
+    scope.$apply(() => dialogCalls[1].deferred.resolve());
+    expect(dialogCalls).toHaveLength(3);
+    dialogCalls[2].modalCtrl.password = "my-secret-password";
+    scope.$apply(() => dialogCalls[2].modalCtrl.submit());
+    expect(User.deleteAccount).toHaveBeenCalledWith({
+      stepUpToken: "stepup-pwd-1",
+    });
+    expect(scope.userCtrl.logout).toHaveBeenCalledTimes(1);
   });
 });

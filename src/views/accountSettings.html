@@ -82,10 +82,142 @@
         translate-values="{email: userCtrl.email}"
       ></p>
       <p>
-        <button type="button" class="button" ng-click="userCtrl.changeEmail()">
+        <button
+          type="button"
+          class="button"
+          ladda="accountSettingsCtrl.changingEmail"
+          ng-disabled="accountSettingsCtrl.loading || accountSettingsCtrl.loadFailed || accountSettingsCtrl.isBusy()"
+          ng-click="accountSettingsCtrl.changeEmail()"
+        >
           {{'CHANGE_EMAIL' | translate}}
         </button>
       </p>
+
+      <div class="budgets__title">{{'BILLING' | translate}}</div>
+
+      <p ng-if="userCtrl.loadingFailed">
+        {{'LOADING_SUBSCRIPTIONS_FAILED_EXPLANATION' | translate}}
+      </p>
+
+      <p
+        ng-if="(userCtrl.loadingSubscription || userCtrl.loadingSource) && !userCtrl.loadingFailed"
+      >
+        {{'LOADING_SUBSCRIPTION' | translate}}
+      </p>
+
+      <div
+        ng-if="!userCtrl.loadingSubscription && !userCtrl.loadingSource && !userCtrl.loadingFailed"
+      >
+        <h2>{{'YOUR_SUBSCRIPTION' | translate}}</h2>
+
+        <div ng-if="userCtrl.subscription">
+          <div ng-if="userCtrl.subscription.cancel_at_period_end">
+            <p
+              ng-if="userCtrl.subscription.status === 'trialing'"
+              translate="TRIAL_CANCELLED_EXPLANATION"
+              translate-values="{date: (userCtrl.subscription.current_period_end * 1000 | date)}"
+            ></p>
+
+            <p
+              ng-if="userCtrl.subscription.status !== 'trialing'"
+              translate="SUBSCRIPTION_CANCELLED_EXPLANATION"
+              translate-values="{date: (userCtrl.subscription.current_period_end * 1000 | date)}"
+            ></p>
+
+            <button
+              type="button"
+              class="button button--primary"
+              ladda="userCtrl.loadingStartSubscription"
+              ng-click="userCtrl.startSubscription()"
+            >
+              {{'RESUME_MY_SUBSCRIPTION' | translate}}
+            </button>
+          </div>
+
+          <div ng-if="!userCtrl.subscription.cancel_at_period_end">
+            <div ng-if="userCtrl.source">
+              <p
+                translate="SUBSCRIPTION_BILLING_EXPLANATION"
+                translate-values="{date: (userCtrl.subscription.current_period_end * 1000 | date), amount: (userCtrl.subscription.plan.amount | intCurrency | currency : '$'), last4: userCtrl.source.last4}"
+              ></p>
+
+              <button
+                type="button"
+                class="button"
+                ladda="userCtrl.loadingStopSubscription"
+                ng-click="userCtrl.stopSubscription()"
+              >
+                {{'CANCEL_SUBSCRIPTION' | translate}}
+              </button>
+
+              <p>
+                <small
+                  translate="CANCEL_SUBSCRIPTION_SERVICE_CONTINUATION_EXPLANATION"
+                  translate-values="{date: (userCtrl.subscription.current_period_end * 1000 | date)}"
+                ></small>
+              </p>
+            </div>
+
+            <div ng-if="!userCtrl.source">
+              <p
+                translate="NO_CARD_ON_ACCOUNT"
+                translate-values="{date: (userCtrl.subscription.current_period_end * 1000 | date)}"
+              ></p>
+            </div>
+          </div>
+        </div>
+
+        <div ng-if="!userCtrl.subscription">
+          <p>
+            {{'NO_SUBSCRIPTION' | translate}}
+            <span ng-if="!userCtrl.source"
+              >{{'YOU_MUST_ADD_A_PAYMENT_METHOD' | translate}}</span
+            >
+          </p>
+
+          <div ng-if="userCtrl.source">
+            <button
+              type="button"
+              class="button button--primary"
+              ladda="userCtrl.loadingStartSubscription"
+              ng-click="userCtrl.startSubscription()"
+            >
+              <span
+                translate="START_SUBSCRIPTION"
+                translate-values="{amount: (12 | currency : '$')}"
+              ></span>
+            </button>
+          </div>
+        </div>
+
+        <h2>{{'YOUR_PAYMENT_METHOD' | translate}}</h2>
+
+        <p ng-if="!userCtrl.source">
+          <button
+            type="button"
+            class="button button--primary"
+            ng-click="userCtrl.addCard()"
+          >
+            + {{'ADD_A_CARD' | translate}}
+          </button>
+        </p>
+
+        <div ng-if="userCtrl.source">
+          <p
+            translate="CARD_ON_ACCOUNT_EXPLANATION"
+            translate-values="{brand: userCtrl.source.brand, last4: userCtrl.source.last4}"
+          ></p>
+
+          <button
+            type="button"
+            class="button"
+            ladda="userCtrl.loadingRemoveSource"
+            ng-click="userCtrl.removeSource()"
+          >
+            {{'REMOVE_CARD' | translate}}
+          </button>
+        </div>
+      </div>
 
       <div class="budgets__title">{{'PASSKEYS_AND_SECURITY' | translate}}</div>
 
@@ -284,8 +416,9 @@
         <button
           type="button"
           class="button"
-          ladda="userCtrl.deleteAccountLoading"
-          ng-click="userCtrl.deleteAccount()"
+          ladda="accountSettingsCtrl.deletingAccount"
+          ng-disabled="accountSettingsCtrl.loading || accountSettingsCtrl.loadFailed || accountSettingsCtrl.isBusy()"
+          ng-click="accountSettingsCtrl.deleteAccount()"
         >
           {{'DELETE_ACCOUNT' | translate}}
         </button>
