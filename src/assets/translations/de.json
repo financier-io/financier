@@ -381,5 +381,7 @@
   "REMOVE_PASSKEY_CONFIRM_MESSAGE": "Möchtest du \"{{name}}\" wirklich entfernen?",
   "REMOVE_PASSWORD_TITLE": "Passwort entfernen",
   "ACCOUNT_SIGNIN_REQUIRED": "Melde dich bei deinem Konto an, um E-Mail, Passkeys und Passwort zu verwalten.",
-  "DELETE_ACCOUNT_SECTION_DESCRIPTION": "Lösche dein Konto dauerhaft, kündige dein Abo und entferne synchronisierte Daten von unseren Servern."
+  "DELETE_ACCOUNT_SECTION_DESCRIPTION": "Lösche dein Konto dauerhaft, kündige dein Abo und entferne synchronisierte Daten von unseren Servern.",
+  "RENAME_PASSKEY": "Passkey umbenennen",
+  "PASSKEY_NAME": "Passkey-Name"
 }

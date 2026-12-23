@@ -17,7 +17,7 @@
       name="email"
       autofocus
       ng-model="requestChangeEmailCtrl.email"
-      ng-disabled="requestChangeEmailCtrl.formDisabled"
+      ng-disabled="requestChangeEmailCtrl.loading"
       required
     />
     <div
@@ -33,46 +33,38 @@
     </div>
   </label>
 
+  <reauth-fields
+    has-password="requestChangeEmailCtrl.hasPassword"
+    can-use-passkey="requestChangeEmailCtrl.canUsePasskey"
+    method="requestChangeEmailCtrl.method"
+    current-password="requestChangeEmailCtrl.currentPassword"
+    disabled="requestChangeEmailCtrl.loading"
+    form="requestChangeEmailCtrl.form"
+    on-method-change="requestChangeEmailCtrl.error = null"
+  ></reauth-fields>
+
   <div
     class="message message--main"
     role="alert"
     ng-if="requestChangeEmailCtrl.error"
   >
-    <span
-      ng-if="requestChangeEmailCtrl.error === 'existingEmail'"
-      translate="EMAIL_ADDRESS_ALREADY_REGISTERED"
-    ></span>
-    <span
-      ng-if="requestChangeEmailCtrl.error === 'sameEmail'"
-      translate="EMAIL_SAME_AS_CURRENT"
-    ></span>
-    <span
-      ng-if="requestChangeEmailCtrl.error === 'invalidEmail'"
-      translate="INVALID_EMAIL_ADDRESS"
-    ></span>
-    <span
-      ng-if="requestChangeEmailCtrl.error === 'stepUpRequired'"
-      translate="STEP_UP_EXPIRED"
-    ></span>
-    <span
-      ng-if="requestChangeEmailCtrl.error === 'rateLimited'"
-      translate="TOO_MANY_ACCOUNT_REQUESTS"
-    ></span>
-    <span
-      ng-if="requestChangeEmailCtrl.error === 'GENERAL'"
-      translate="INTERNAL_ERROR"
-    ></span>
+    {{requestChangeEmailCtrl.error | translate}}
   </div>
 
   <footer>
     <button
+      type="submit"
       class="primary"
-      ng-disabled="requestChangeEmailCtrl.form.$invalid || requestChangeEmailCtrl.formDisabled"
+      ng-disabled="requestChangeEmailCtrl.form.$invalid || requestChangeEmailCtrl.loading"
       ladda="requestChangeEmailCtrl.loading"
     >
       {{'REQUEST_EMAIL_CHANGE' | translate}}
     </button>
-    <button type="button" ng-click="closeThisDialog()">
+    <button
+      type="button"
+      ng-disabled="requestChangeEmailCtrl.loading"
+      ng-click="closeThisDialog()"
+    >
       {{'CANCEL' | translate}}
     </button>
   </footer>
@@ -86,7 +78,7 @@
   ></p>
 
   <footer>
-    <button class="primary" ng-click="closeThisDialog()">
+    <button type="button" class="primary" ng-click="closeThisDialog()">
       {{'CLOSE' | translate}}
     </button>
   </footer>

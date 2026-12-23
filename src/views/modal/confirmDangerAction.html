@@ -1,12 +1,41 @@
-<h2>{{titleKey | translate}}</h2>
+<h2>{{dangerCtrl.titleKey | translate}}</h2>
 
-<p translate="{{messageKey}}" translate-values="messageValues"></p>
+<form name="dangerCtrl.form" ng-submit="dangerCtrl.submit()">
+  <p
+    translate="{{dangerCtrl.messageKey}}"
+    translate-values="dangerCtrl.messageValues"
+  ></p>
 
-<footer>
-  <button type="button" class="danger" ng-click="confirm()">
-    {{confirmKey | translate}}
-  </button>
-  <button type="button" ng-click="closeThisDialog()">
-    {{'CANCEL' | translate}}
-  </button>
-</footer>
+  <reauth-fields
+    has-password="dangerCtrl.hasPassword"
+    can-use-passkey="dangerCtrl.canUsePasskey"
+    require-passkey="dangerCtrl.requirePasskey"
+    method="dangerCtrl.method"
+    current-password="dangerCtrl.currentPassword"
+    disabled="dangerCtrl.loading"
+    form="dangerCtrl.form"
+    on-method-change="dangerCtrl.error = null"
+  ></reauth-fields>
+
+  <div class="message message--main" role="alert" ng-if="dangerCtrl.error">
+    {{dangerCtrl.error | translate}}
+  </div>
+
+  <footer>
+    <button
+      type="submit"
+      class="danger"
+      ladda="dangerCtrl.loading"
+      ng-disabled="dangerCtrl.form.$invalid || dangerCtrl.loading"
+    >
+      {{dangerCtrl.confirmKey | translate}}
+    </button>
+    <button
+      type="button"
+      ng-disabled="dangerCtrl.loading"
+      ng-click="closeThisDialog()"
+    >
+      {{'CANCEL' | translate}}
+    </button>
+  </footer>
+</form>

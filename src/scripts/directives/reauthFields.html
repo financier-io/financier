@@ -1,0 +1,57 @@
+<div
+  class="reauth-fields__method-toggle"
+  role="radiogroup"
+  ng-if="!reauth.requirePasskey && reauth.hasPassword && reauth.canUsePasskey"
+>
+  <label class="reauth-fields__radio">
+    <input
+      type="radio"
+      name="reauthMethod"
+      ng-model="reauth.method"
+      ng-change="reauth.handleMethodChange()"
+      ng-disabled="reauth.disabled"
+      value="passkey"
+    />
+    {{'VERIFY_WITH_PASSKEY' | translate}}
+  </label>
+  <label class="reauth-fields__radio">
+    <input
+      type="radio"
+      name="reauthMethod"
+      ng-model="reauth.method"
+      ng-change="reauth.handleMethodChange()"
+      ng-disabled="reauth.disabled"
+      value="current"
+    />
+    {{'VERIFY_WITH_CURRENT_PASSWORD' | translate}}
+  </label>
+</div>
+
+<label
+  ng-if="!reauth.requirePasskey && reauth.hasPassword && reauth.method === 'current'"
+>
+  {{'CURRENT_PASSWORD' | translate}}
+  <input
+    type="password"
+    name="currentPassword"
+    autocomplete="current-password"
+    ng-model="reauth.currentPassword"
+    ng-disabled="reauth.disabled"
+    required
+  />
+  <div
+    ng-messages="reauth.form.currentPassword.$error"
+    ng-if="reauth.form && (reauth.form.currentPassword.$touched || reauth.form.currentPassword.$dirty)"
+  >
+    <div ng-message="required" class="message">
+      {{'FIELD_REQUIRED' | translate}}
+    </div>
+  </div>
+</label>
+
+<p
+  class="reauth-fields__hint"
+  ng-if="reauth.requirePasskey || !reauth.hasPassword || reauth.method === 'passkey'"
+>
+  {{'PASSWORD_PASSKEY_REAUTH_HINT' | translate}}
+</p>

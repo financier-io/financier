@@ -57,23 +57,6 @@
     </div>
 
     <div ng-if="userCtrl.email">
-      <div
-        class="account-settings__banner account-settings__banner--error"
-        role="alert"
-        ng-if="accountSettingsCtrl.error && !accountSettingsCtrl.loadFailed"
-      >
-        {{accountSettingsCtrl.error | translate}}
-      </div>
-
-      <div
-        class="account-settings__banner account-settings__banner--success"
-        role="status"
-        aria-live="polite"
-        ng-if="accountSettingsCtrl.successMessage"
-      >
-        {{accountSettingsCtrl.successMessage | translate}}
-      </div>
-
       <div class="budgets__title">{{'ACCOUNT' | translate}}</div>
 
       <h2>{{'EMAIL' | translate}}</h2>
@@ -85,7 +68,6 @@
         <button
           type="button"
           class="button"
-          ladda="accountSettingsCtrl.changingEmail"
           ng-disabled="accountSettingsCtrl.loading || accountSettingsCtrl.loadFailed || accountSettingsCtrl.isBusy()"
           ng-click="accountSettingsCtrl.changeEmail()"
         >
@@ -219,7 +201,26 @@
         </div>
       </div>
 
-      <div class="budgets__title">{{'PASSKEYS_AND_SECURITY' | translate}}</div>
+      <div class="budgets__title" id="account-security-feedback">
+        {{'PASSKEYS_AND_SECURITY' | translate}}
+      </div>
+
+      <div
+        class="account-settings__banner account-settings__banner--error"
+        role="alert"
+        ng-if="accountSettingsCtrl.error && !accountSettingsCtrl.loadFailed"
+      >
+        {{accountSettingsCtrl.error | translate}}
+      </div>
+
+      <div
+        class="account-settings__banner account-settings__banner--success"
+        role="status"
+        aria-live="polite"
+        ng-if="accountSettingsCtrl.successMessage"
+      >
+        {{accountSettingsCtrl.successMessage | translate}}
+      </div>
 
       <p ng-if="accountSettingsCtrl.loading">
         {{'LOADING_SECURITY' | translate}}
@@ -262,10 +263,7 @@
             class="account-settings__passkey"
             ng-repeat="passkey in accountSettingsCtrl.passkeys track by passkey.id"
           >
-            <div
-              class="account-settings__passkey-row"
-              ng-if="accountSettingsCtrl.editingId !== passkey.id"
-            >
+            <div class="account-settings__passkey-row">
               <div class="account-settings__passkey-info">
                 <div class="account-settings__passkey-name">
                   <i class="fa fa-key"></i>
@@ -291,14 +289,13 @@
                   type="button"
                   class="button"
                   ng-disabled="accountSettingsCtrl.isBusy()"
-                  ng-click="accountSettingsCtrl.startRename(passkey)"
+                  ng-click="accountSettingsCtrl.openRenameModal(passkey)"
                 >
                   {{'RENAME' | translate}}
                 </button>
                 <button
                   type="button"
                   class="button"
-                  ladda="accountSettingsCtrl.removingId === passkey.id"
                   ng-disabled="accountSettingsCtrl.isBusy()"
                   ng-click="accountSettingsCtrl.removePasskey(passkey)"
                 >
@@ -306,42 +303,6 @@
                 </button>
               </div>
             </div>
-
-            <form
-              class="account-settings__rename-form"
-              ng-if="accountSettingsCtrl.editingId === passkey.id"
-              ng-submit="accountSettingsCtrl.saveRename(passkey)"
-            >
-              <input
-                type="text"
-                class="account-settings__input"
-                maxlength="64"
-                autofocus
-                aria-label="{{'PASSKEY_NAME_PLACEHOLDER' | translate}}"
-                ng-keydown="accountSettingsCtrl.handleRenameKeydown($event)"
-                ng-model="accountSettingsCtrl.editingName"
-                placeholder="{{'PASSKEY_NAME_PLACEHOLDER' | translate}}"
-                required
-              />
-              <div class="account-settings__actions">
-                <button
-                  type="submit"
-                  class="button button--primary"
-                  ladda="accountSettingsCtrl.savingRename"
-                  ng-disabled="accountSettingsCtrl.isBusy() || !(accountSettingsCtrl.editingName || '').trim()"
-                >
-                  {{'SAVE' | translate}}
-                </button>
-                <button
-                  type="button"
-                  class="button"
-                  ng-disabled="accountSettingsCtrl.isBusy()"
-                  ng-click="accountSettingsCtrl.cancelRename()"
-                >
-                  {{'CANCEL' | translate}}
-                </button>
-              </div>
-            </form>
           </li>
         </ul>
 
@@ -379,7 +340,6 @@
             type="button"
             class="button"
             ng-if="accountSettingsCtrl.passkeySupported"
-            ladda="accountSettingsCtrl.removingPassword"
             ng-disabled="accountSettingsCtrl.isBusy()"
             ng-click="accountSettingsCtrl.removePassword()"
           >
@@ -416,7 +376,6 @@
         <button
           type="button"
           class="button"
-          ladda="accountSettingsCtrl.deletingAccount"
           ng-disabled="accountSettingsCtrl.loading || accountSettingsCtrl.loadFailed || accountSettingsCtrl.isBusy()"
           ng-click="accountSettingsCtrl.deleteAccount()"
         >

@@ -185,7 +185,7 @@
 }
 
 .account-settings__banner {
-  margin-bottom: 1em;
+  margin: 1em 0;
   padding: 0.65em 0.9em;
   font-size: 0.95em;
   border-left: 3px solid transparent;
@@ -251,44 +251,26 @@
   gap: 0.5em;
 }
 
-.account-settings__rename-form {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.5em;
-}
-
-.account-settings__input {
-  flex: 1 1 220px;
-  max-width: 320px;
-  padding: 5px 10px;
-  font-size: 1rem;
-  line-height: 1.5em;
-  border: 1px solid #bbb;
-  background: $white;
-
-  &:focus {
-    border-color: $primary;
-    outline: 0;
-  }
-}
-
 .account-settings__hint {
   font-size: 0.9em;
   color: $dark-gray;
 }
 
-.password-modal__method-toggle {
-  margin-bottom: 0.5em;
+reauth-fields {
+  display: block;
 }
 
-.password-modal__hint {
+.reauth-fields__method-toggle {
+  margin: 0.65em 0 0.35em;
+}
+
+.reauth-fields__hint {
   font-size: 0.85em;
   color: $dark-gray;
-  margin: 0.5em 0 0;
+  margin: 0.65em 0 0;
 }
 
-.modal form .password-modal__radio {
+.modal form .reauth-fields__radio {
   display: flex;
   align-items: center;
   gap: 0.4em;

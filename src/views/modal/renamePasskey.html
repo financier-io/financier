@@ -1,0 +1,51 @@
+<h2>{{'RENAME_PASSKEY' | translate}}</h2>
+
+<form name="renamePasskeyCtrl.form" ng-submit="renamePasskeyCtrl.submit()">
+  <label>
+    {{'PASSKEY_NAME' | translate}}
+    <input
+      type="text"
+      name="passkeyName"
+      maxlength="64"
+      autofocus
+      ng-model="renamePasskeyCtrl.name"
+      ng-disabled="renamePasskeyCtrl.loading"
+      placeholder="{{'PASSKEY_NAME_PLACEHOLDER' | translate}}"
+      required
+    />
+    <div
+      ng-messages="renamePasskeyCtrl.form.passkeyName.$error"
+      ng-if="renamePasskeyCtrl.form.passkeyName.$touched || renamePasskeyCtrl.form.$submitted"
+    >
+      <div ng-message="required" class="message">
+        {{'FIELD_REQUIRED' | translate}}
+      </div>
+    </div>
+  </label>
+
+  <div
+    class="message message--main"
+    role="alert"
+    ng-if="renamePasskeyCtrl.error"
+  >
+    {{renamePasskeyCtrl.error | translate}}
+  </div>
+
+  <footer>
+    <button
+      type="submit"
+      class="primary"
+      ladda="renamePasskeyCtrl.loading"
+      ng-disabled="renamePasskeyCtrl.form.$invalid || !(renamePasskeyCtrl.name || '').trim() || renamePasskeyCtrl.loading"
+    >
+      {{'SAVE' | translate}}
+    </button>
+    <button
+      type="button"
+      ng-disabled="renamePasskeyCtrl.loading"
+      ng-click="closeThisDialog()"
+    >
+      {{'CANCEL' | translate}}
+    </button>
+  </footer>
+</form>

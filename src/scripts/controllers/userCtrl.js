@@ -163,7 +163,7 @@ angular
             this.source = null;
             this.isFree = true;
             if ($state.is("user.account")) {
-              $state.go("user.budget");
+              return $state.go("user.budget");
             }
           })
           .finally(() => {

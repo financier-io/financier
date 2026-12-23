@@ -381,5 +381,7 @@
   "REMOVE_PASSKEY_CONFIRM_MESSAGE": "Segur que vols eliminar \"{{name}}\"?",
   "REMOVE_PASSWORD_TITLE": "Elimina la contrasenya",
   "ACCOUNT_SIGNIN_REQUIRED": "Inicia sessió al teu compte per gestionar el correu, les claus d'accés i la contrasenya.",
-  "DELETE_ACCOUNT_SECTION_DESCRIPTION": "Elimina permanentment el teu compte, cancel·la la subscripció i esborra les dades sincronitzades dels nostres servidors."
+  "DELETE_ACCOUNT_SECTION_DESCRIPTION": "Elimina permanentment el teu compte, cancel·la la subscripció i esborra les dades sincronitzades dels nostres servidors.",
+  "RENAME_PASSKEY": "Canvia el nom de la clau d'accés",
+  "PASSKEY_NAME": "Nom de la clau d'accés"
 }

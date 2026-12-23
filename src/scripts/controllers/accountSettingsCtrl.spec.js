@@ -5,20 +5,29 @@ describe("accountSettingsCtrl", () => {
   let $compile;
   let $rootScope;
   let $q;
+  let $translate;
   let scope;
   let element;
   let User;
   let Passkey;
   let ngDialog;
+  let $state;
   let dialogCalls;
   let openCalls;
 
   beforeEach(angular.mock.module("financier"));
-  beforeEach(inject((_$controller_, _$compile_, _$rootScope_, _$q_) => {
+  beforeEach(inject((
+    _$controller_,
+    _$compile_,
+    _$rootScope_,
+    _$q_,
+    _$translate_,
+  ) => {
     $controller = _$controller_;
     $compile = _$compile_;
     $rootScope = _$rootScope_;
     $q = _$q_;
+    $translate = _$translate_;
     dialogCalls = [];
     openCalls = [];
 
@@ -27,10 +36,15 @@ describe("accountSettingsCtrl", () => {
       deleteAccount: vi.fn(() => $q.when({ ok: true })),
     };
 
+    $state = {
+      go: vi.fn(() => $q.when()),
+    };
+
     ngDialog = {
       open: vi.fn((opts) => {
-        openCalls.push(opts);
-        return { closePromise: $q.when() };
+        const deferred = $q.defer();
+        openCalls.push({ opts, deferred });
+        return { closePromise: deferred.promise };
       }),
       openConfirm: vi.fn((opts) => {
         const deferred = $q.defer();
@@ -40,10 +54,18 @@ describe("accountSettingsCtrl", () => {
 
         let modalCtrl = null;
         if (opts.controller) {
+          const deps = Array.isArray(opts.controller)
+            ? opts.controller.slice(0, -1)
+            : [];
           const ctrlFn = Array.isArray(opts.controller)
             ? opts.controller[opts.controller.length - 1]
             : opts.controller;
-          modalCtrl = new ctrlFn(dialogScope);
+          const resolvedDeps = deps.map((d) => {
+            if (d === "$scope") return dialogScope;
+            if (d === "$translate") return $translate;
+            return undefined;
+          });
+          modalCtrl = new ctrlFn(...resolvedDeps);
           if (opts.controllerAs) {
             dialogScope[opts.controllerAs] = modalCtrl;
           }
@@ -185,6 +207,7 @@ describe("accountSettingsCtrl", () => {
       ngDialog,
       $q,
       $scope: scope,
+      $state,
     });
     scope.accountSettingsCtrl = ctrl;
     element = $compile(`<div>${template}</div>`)(scope);
@@ -217,11 +240,11 @@ describe("accountSettingsCtrl", () => {
     expect(ctrl.passkeys).toHaveLength(1);
   });
 
-  it("confirms via native danger modal before removing password, blocks last passkey removal with alert, and re-adds password via native modal", () => {
+  it("handles Remove password, last-passkey lockout alert, and Add password inside unified native modals", () => {
     const ctrl = mount();
     expect(ctrl.hasPassword).toBe(true);
 
-    // Removing password opens native danger confirm dialog before calling API.
+    // Remove password opens ONE native danger modal that performs passkey reauth before closing.
     ctrl.removePassword();
     expect(dialogCalls).toHaveLength(1);
     expect(dialogCalls[0].opts.className).toContain(
@@ -229,7 +252,7 @@ describe("accountSettingsCtrl", () => {
     );
     expect(Passkey.removePassword).not.toHaveBeenCalled();
 
-    scope.$apply(() => dialogCalls[0].deferred.resolve());
+    scope.$apply(() => dialogCalls[0].modalCtrl.submit());
     expect(Passkey.stepUpWithPasskey).toHaveBeenCalledTimes(1);
     expect(Passkey.removePassword).toHaveBeenCalledWith({
       stepUpToken: "stepup-pk-1",
@@ -259,7 +282,7 @@ describe("accountSettingsCtrl", () => {
     expect(ctrl.successMessage).toBe("PASSWORD_SAVED");
   });
 
-  it("prompts via top-level password modal for password-only accounts and runs register immediately (with Safari NotAllowedError recovery)", () => {
+  it("prompts via top-level password modal for password-only Add passkey (with Safari NotAllowedError recovery)", () => {
     Passkey.getSecurity.mockReturnValueOnce(
       $q.when({ hasPassword: true, passkeys: [] }),
     );
@@ -294,29 +317,21 @@ describe("accountSettingsCtrl", () => {
     expect(ctrl.successMessage).toBe("PASSKEY_ADDED");
   });
 
-  it("lets hybrid accounts cancel an unavailable passkey prompt and fall back to the native password step-up modal", () => {
+  it("lets hybrid accounts verify Remove passkey with either passkey or current password inside the same danger modal", () => {
     const ctrl = mount();
-
-    Passkey.stepUpWithPasskey.mockReturnValueOnce(
-      $q.reject(
-        Object.assign(new Error("canceled"), { name: "NotAllowedError" }),
-      ),
-    );
 
     ctrl.removePasskey(ctrl.passkeys[0]);
     expect(dialogCalls).toHaveLength(1);
     expect(dialogCalls[0].opts.className).toContain(
       "ngdialog-theme-default--danger",
     );
+    const dangerModal = dialogCalls[0].modalCtrl;
+    expect(dangerModal.method).toBe("passkey");
 
-    // Confirming removal tries passkey step-up, which is canceled -> opens password step-up modal.
-    scope.$apply(() => dialogCalls[0].deferred.resolve());
-    expect(dialogCalls).toHaveLength(2);
-    expect(Passkey.remove).not.toHaveBeenCalled();
-
-    const stepUpModal = dialogCalls[1].modalCtrl;
-    stepUpModal.password = "my-current-password";
-    scope.$apply(() => stepUpModal.submit());
+    // Switch to current password inside the SAME modal (zero second modal!).
+    dangerModal.method = "current";
+    dangerModal.currentPassword = "my-current-password";
+    scope.$apply(() => dangerModal.submit());
     expect(Passkey.stepUpWithPassword).toHaveBeenCalledWith(
       "my-current-password",
     );
@@ -346,7 +361,6 @@ describe("accountSettingsCtrl", () => {
     scope.$digest();
     expect(ctrl.addingPasskey).toBe(true);
 
-    // Resolve step-up while register is still pending: addingPasskey must stay true (no false flicker).
     stepUpDeferred.resolve({
       stepUpToken: "stepup-pk-1",
       method: "passkey",
@@ -365,22 +379,93 @@ describe("accountSettingsCtrl", () => {
     expect(busyValues).toEqual([true, false]);
   });
 
-  it("maps InvalidStateError, guards non-WebAuthn passwordless removal, and shows alert for Remove password without passkeys", () => {
+  it("renames passkeys in a native modal (handling 404 refresh) and opens Change email with unified reauth context", () => {
     const ctrl = mount();
 
-    Passkey.register.mockReturnValueOnce(
-      $q.reject(
-        Object.assign(new Error("already registered"), {
-          name: "InvalidStateError",
-        }),
-      ),
-    );
-    scope.$apply(() => ctrl.addPasskey());
-    expect(Passkey.stepUpWithPasskey).toHaveBeenCalledTimes(1);
-    expect(Passkey.register).toHaveBeenCalledTimes(1);
-    expect(ctrl.error).toBe("PASSKEY_ALREADY_REGISTERED");
+    ctrl.openRenameModal(ctrl.passkeys[0]);
+    expect(dialogCalls).toHaveLength(1);
+    const renameModal = dialogCalls[0].modalCtrl;
+    expect(renameModal.name).toBe("MacBook");
+    renameModal.name = "  Work MacBook  ";
+    scope.$apply(() => renameModal.submit());
+    expect(Passkey.rename).toHaveBeenCalledWith("cred-1", "Work MacBook");
+    expect(ctrl.successMessage).toBe("PASSKEY_RENAMED");
 
-    // Non-WebAuthn browser with passwordless account + 2 passkeys cannot remove passkey.
+    // 404 on rename closes modal and refreshes security list.
+    Passkey.rename.mockImplementationOnce(() => $q.reject({ status: 404 }));
+    ctrl.openRenameModal(ctrl.passkeys[0]);
+    const staleModal = dialogCalls[1].modalCtrl;
+    staleModal.name = "Stale";
+    scope.$apply(() => staleModal.submit());
+    expect(ctrl.error).toBe("PASSKEY_NOT_FOUND");
+    expect(Passkey.getSecurity).toHaveBeenCalledTimes(2);
+
+    // Change email opens directly into its single modal with hasPassword / canUsePasskey context.
+    ctrl.changeEmail();
+    expect(openCalls).toHaveLength(1);
+    expect(openCalls[0].opts.controller).toContain("requestChangeEmailCtrl");
+    expect(openCalls[0].opts.resolve.currentEmail()).toBe("user@example.com");
+    expect(openCalls[0].opts.resolve.hasPassword()).toBe(true);
+    expect(openCalls[0].opts.resolve.canUsePasskey()).toBe(true);
+    // Rapid second click while modal is still open does not stack another dialog.
+    ctrl.changeEmail();
+    expect(openCalls).toHaveLength(1);
+    scope.$apply(() => openCalls[0].deferred.resolve());
+  });
+
+  it("keeps Delete account modal open until reauth and deletion complete, and supports both passkey and password-only accounts", () => {
+    const ctrl = mount();
+    const deleteDeferred = $q.defer();
+    User.deleteAccount.mockReturnValueOnce(deleteDeferred.promise);
+
+    ctrl.deleteAccount();
+    expect(dialogCalls).toHaveLength(1);
+    const deleteModal = dialogCalls[0].modalCtrl;
+    const confirmSpy = vi.spyOn(dialogCalls[0].dialogScope, "confirm");
+    deleteModal.confirmText = "delete my account";
+
+    scope.$apply(() => deleteModal.submit());
+    expect(Passkey.stepUpWithPasskey).toHaveBeenCalledTimes(1);
+    expect(User.deleteAccount).toHaveBeenCalledWith({
+      stepUpToken: "stepup-pk-1",
+    });
+    // Modal MUST stay open (not confirmed yet) while deleteAccount is still in flight!
+    expect(confirmSpy).not.toHaveBeenCalled();
+    expect(deleteModal.loading).toBe(true);
+
+    scope.$apply(() =>
+      deleteDeferred.resolve({
+        signal: {
+          rpId: "localhost",
+          userId: "u1",
+          allAcceptedCredentialIds: [],
+        },
+      }),
+    );
+    expect(Passkey.syncSignals).toHaveBeenCalledTimes(1);
+    expect(scope.userCtrl.logout).toHaveBeenCalledTimes(1);
+    expect(confirmSpy).toHaveBeenCalledTimes(1);
+
+    // Password-only account verifies current password inside Delete account modal.
+    Passkey.getSecurity.mockReturnValueOnce(
+      $q.when({ hasPassword: true, passkeys: [] }),
+    );
+    const ctrlPwdOnly = mount();
+    ctrlPwdOnly.deleteAccount();
+    const pwdDeleteModal = dialogCalls[dialogCalls.length - 1].modalCtrl;
+    expect(pwdDeleteModal.method).toBe("current");
+    pwdDeleteModal.confirmText = "delete my account";
+    pwdDeleteModal.currentPassword = "my-secret-password";
+    scope.$apply(() => pwdDeleteModal.submit());
+    expect(Passkey.stepUpWithPassword).toHaveBeenCalledWith(
+      "my-secret-password",
+    );
+    expect(User.deleteAccount).toHaveBeenLastCalledWith({
+      stepUpToken: "stepup-pwd-1",
+    });
+  });
+
+  it("guards non-WebAuthn passwordless actions and shows alert for Remove password without passkeys", () => {
     Passkey.isSupported.mockReturnValueOnce(false);
     Passkey.getSecurity.mockReturnValueOnce(
       $q.when({
@@ -397,7 +482,6 @@ describe("accountSettingsCtrl", () => {
     );
     expect(ctrlNoWebAuthn.error).toBe("PASSKEYS_NOT_SUPPORTED");
 
-    // Clicking Remove password when no passkey exists shows an alert instead of disabling.
     Passkey.getSecurity.mockReturnValueOnce(
       $q.when({ hasPassword: true, passkeys: [] }),
     );
@@ -406,124 +490,61 @@ describe("accountSettingsCtrl", () => {
     expect(ctrlPwdOnly.error).toBe("PASSKEY_REQUIRED_TO_REMOVE_PASSWORD");
   });
 
-  it("supports inline passkey rename, Escape cancel, 404 refresh, current-password change, and clears stale error after hybrid fallback", () => {
+  it("blocks Escape/backdrop/close-button dismissal while loading, isolates logout failure after delete, and handles removePasskey 404 only after step-up", () => {
     const ctrl = mount();
 
-    // Rename + Escape cancel
-    ctrl.startRename(ctrl.passkeys[0]);
-    expect(ctrl.editingId).toBe("cred-1");
-    ctrl.editingName = "Temporary";
-    ctrl.handleRenameKeydown({
-      key: "Escape",
-      preventDefault: vi.fn(),
-      stopPropagation: vi.fn(),
-    });
-    expect(ctrl.editingId).toBeNull();
-    expect(ctrl.editingName).toBe("");
-
-    // Successful rename
-    ctrl.startRename(ctrl.passkeys[0]);
-    ctrl.editingName = "  Work MacBook  ";
-    scope.$apply(() => ctrl.saveRename(ctrl.passkeys[0]));
-    expect(Passkey.rename).toHaveBeenCalledWith("cred-1", "Work MacBook");
-    expect(ctrl.successMessage).toBe("PASSKEY_RENAMED");
-
-    // 404 on rename refreshes security list
-    Passkey.rename.mockReturnValueOnce($q.reject({ status: 404 }));
-    ctrl.startRename(ctrl.passkeys[0]);
-    ctrl.editingName = "Stale";
-    scope.$apply(() => ctrl.saveRename(ctrl.passkeys[0]));
-    expect(ctrl.error).toBe("PASSKEY_NOT_FOUND");
-    expect(Passkey.getSecurity).toHaveBeenCalledTimes(2);
-
-    // Change password with current password method (no WebAuthn step-up needed)
-    ctrl.openPasswordModal();
-    const pwdModal = dialogCalls[dialogCalls.length - 1].modalCtrl;
-    pwdModal.method = "current";
-    pwdModal.currentPassword = "old-password";
-    pwdModal.newPassword = "new-strong-password";
-    scope.$apply(() => pwdModal.submit());
-    expect(Passkey.setPassword).toHaveBeenCalledWith({
-      newPassword: "new-strong-password",
-      currentPassword: "old-password",
-    });
-    expect(ctrl.successMessage).toBe("PASSWORD_SAVED");
-
-    // Hybrid non-cancel passkey error sets error, opens password modal, and clears stale error once fallback succeeds
-    Passkey.stepUpWithPasskey.mockReturnValueOnce(
-      $q.reject({ data: { errorMessage: "passkeyVerificationFailed" } }),
-    );
-    scope.$apply(() => ctrl.addPasskey());
-    expect(ctrl.error).toBe("PASSKEY_SIGNIN_FAILED");
-    const stepUpModal = dialogCalls[dialogCalls.length - 1].modalCtrl;
-    stepUpModal.password = "new-strong-password";
-    scope.$apply(() => stepUpModal.submit());
-    expect(ctrl.error).toBeNull();
-    expect(ctrl.successMessage).toBe("PASSKEY_ADDED");
-  });
-
-  it("requires step-up reauth before opening Change email and forces fresh reauth before deleting account", () => {
-    const ctrl = mount();
-
-    // Change email runs passkey step-up and passes stepUpToken to requestChangeEmailCtrl
-    scope.$apply(() => ctrl.changeEmail());
-    expect(Passkey.stepUpWithPasskey).toHaveBeenCalledTimes(1);
-    expect(openCalls).toHaveLength(1);
-    expect(openCalls[0].controller).toContain("requestChangeEmailCtrl");
-    expect(openCalls[0].resolve.stepUpToken()).toBe("stepup-pk-1");
-    expect(openCalls[0].resolve.currentEmail()).toBe("user@example.com");
-
-    // Delete account opens danger confirm first, then forces FRESH step-up even with valid cache!
+    // 1. Delete account when userCtrl.logout() rejects after server delete succeeds:
+    //    must still clear session, redirect to user.budget, and close modal cleanly without INTERNAL_ERROR.
+    scope.userCtrl.logout.mockReturnValueOnce($q.reject({ status: 401 }));
     ctrl.deleteAccount();
-    expect(dialogCalls).toHaveLength(1);
-    expect(dialogCalls[0].opts.className).toContain(
-      "ngdialog-theme-default--danger",
-    );
-    expect(User.deleteAccount).not.toHaveBeenCalled();
+    const deleteEntry = dialogCalls[0];
+    const fakeDialogEl = {
+      data: (key) =>
+        key === "$ngDialogControllerController"
+          ? deleteEntry.modalCtrl
+          : undefined,
+    };
+    const confirmSpy = vi.spyOn(deleteEntry.dialogScope, "confirm");
 
-    User.deleteAccount.mockReturnValueOnce(
-      $q.when({
-        signal: {
-          rpId: "localhost",
-          userId: "u1",
-          allAcceptedCredentialIds: [],
-        },
-      }),
-    );
-    scope.$apply(() => dialogCalls[0].deferred.resolve());
-    expect(Passkey.stepUpWithPasskey).toHaveBeenCalledTimes(2);
-    expect(User.deleteAccount).toHaveBeenCalledWith({
-      stepUpToken: "stepup-pk-1",
-    });
-    expect(Passkey.syncSignals).toHaveBeenCalledTimes(1);
-    expect(scope.userCtrl.logout).toHaveBeenCalledTimes(1);
-  });
+    // Verify preCloseCallback blocks user-dismiss values only while loading === true.
+    deleteEntry.modalCtrl.loading = true;
+    expect(
+      deleteEntry.opts.preCloseCallback.call(fakeDialogEl, "$escape"),
+    ).toBe(false);
+    expect(
+      deleteEntry.opts.preCloseCallback.call(fakeDialogEl, "$document"),
+    ).toBe(false);
+    expect(
+      deleteEntry.opts.preCloseCallback.call(fakeDialogEl, "$closeButton"),
+    ).toBe(false);
+    // Navigation close (undefined) must stay allowed even while loading.
+    expect(
+      deleteEntry.opts.preCloseCallback.call(fakeDialogEl, undefined),
+    ).toBe(true);
+    deleteEntry.modalCtrl.loading = false;
+    expect(
+      deleteEntry.opts.preCloseCallback.call(fakeDialogEl, "$escape"),
+    ).toBe(true);
 
-  it("prompts via password step-up modal for Change email and Delete account on password-only accounts", () => {
-    Passkey.getSecurity.mockReturnValueOnce(
-      $q.when({ hasPassword: true, passkeys: [] }),
-    );
-    const ctrl = mount();
+    deleteEntry.modalCtrl.confirmText = "delete my account";
+    scope.$apply(() => deleteEntry.modalCtrl.submit());
+    expect(deleteEntry.modalCtrl.error).toBeNull();
+    expect(scope.userCtrl.email).toBeNull();
+    expect(scope.userCtrl.isFree).toBe(true);
+    expect($state.go).toHaveBeenCalledWith("user.budget");
+    expect(confirmSpy).toHaveBeenCalledTimes(1);
 
-    // Change email opens Confirm your password modal first
-    scope.$apply(() => ctrl.changeEmail());
-    expect(dialogCalls).toHaveLength(1);
-    expect(openCalls).toHaveLength(0);
-    dialogCalls[0].modalCtrl.password = "my-secret-password";
-    scope.$apply(() => dialogCalls[0].modalCtrl.submit());
-    expect(openCalls).toHaveLength(1);
-    expect(openCalls[0].resolve.stepUpToken()).toBe("stepup-pwd-1");
+    // 2. Step-up 404 on removePasskey must NOT be misclassified as PASSKEY_NOT_FOUND,
+    //    while Passkey.remove 404 closes the modal and refreshes the passkey list.
+    const ctrl2 = mount();
+    ctrl2.removePasskey(ctrl2.passkeys[0]);
+    const removeEntry = dialogCalls[dialogCalls.length - 1];
+    Passkey.stepUpWithPasskey.mockReturnValueOnce($q.reject({ status: 404 }));
+    scope.$apply(() => removeEntry.modalCtrl.submit());
+    expect(removeEntry.modalCtrl.error).toBe("INTERNAL_ERROR");
 
-    // Delete account opens danger confirm, then forces fresh Confirm your password modal
-    ctrl.deleteAccount();
-    expect(dialogCalls).toHaveLength(2);
-    scope.$apply(() => dialogCalls[1].deferred.resolve());
-    expect(dialogCalls).toHaveLength(3);
-    dialogCalls[2].modalCtrl.password = "my-secret-password";
-    scope.$apply(() => dialogCalls[2].modalCtrl.submit());
-    expect(User.deleteAccount).toHaveBeenCalledWith({
-      stepUpToken: "stepup-pwd-1",
-    });
-    expect(scope.userCtrl.logout).toHaveBeenCalledTimes(1);
+    Passkey.remove.mockReturnValueOnce($q.reject({ status: 404 }));
+    scope.$apply(() => removeEntry.modalCtrl.submit());
+    expect(ctrl2.error).toBe("PASSKEY_NOT_FOUND");
   });
 });

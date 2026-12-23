@@ -354,6 +354,8 @@ test("first-class Level 2 passkey signup, verification, discoverable sign-in, de
   await page.locator(".budgets-header__account").click();
   await page.locator(".dropdown__item", { hasText: "Manage account" }).click();
   await expect(page).toHaveURL(/\/account$/);
+  // Instant navigation (no legacy view-transition__fade white flash).
+  await expect(page.locator(".view-transition__fade")).toHaveCount(0);
 
   // Billing section now lives on /account alongside Account, Passkeys & security, and Delete account
   await expect(
@@ -364,7 +366,34 @@ test("first-class Level 2 passkey signup, verification, discoverable sign-in, de
   );
   await expect(page.getByText("No password set.")).toBeVisible();
 
-  // Change email requires step-up reauth and sends X-Step-Up-Token header
+  // Rename passkey opens a native modal (zero inline forms on /account)
+  await page.route("**/manage/users/passkeys/**", (route) => {
+    if (route.request().method() === "PATCH") {
+      const body = route.request().postDataJSON();
+      passkeys[0].name = body.name;
+      return route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({ hasPassword, passkeys }),
+      });
+    }
+    return route.fallback();
+  });
+  await page
+    .locator(".account-settings__passkey-actions")
+    .getByRole("button", { name: "Rename" })
+    .click();
+  await expect(page.locator(".ngdialog h2")).toContainText("Rename passkey");
+  await page
+    .locator('.ngdialog input[name="passkeyName"]')
+    .fill("Chromium Primary Key");
+  await page.locator('.ngdialog button[type="submit"]').click();
+  await expect(page.locator(".ngdialog")).toHaveCount(0);
+  await expect(page.locator(".account-settings__passkey-name")).toContainText(
+    "Chromium Primary Key",
+  );
+
+  // Change email opens ONE modal and runs step-up inside the modal on submit
   let changeEmailStepUpHeader = null;
   await page.route("**/manage/users/account/change-email", (route) => {
     changeEmailStepUpHeader = route.request().headers()["x-step-up-token"];
@@ -502,11 +531,16 @@ test("first-class Level 2 passkey signup, verification, discoverable sign-in, de
   await expect(page).toHaveURL(/\/account$/);
   await expect(page.locator(".drop-open")).toHaveCount(0);
 
-  // Verify Delete account requires confirm phrase + fresh step-up reauth and sends X-Step-Up-Token
+  // Verify Delete account keeps modal open until reauth + DELETE complete, sending X-Step-Up-Token
   let deleteAccountStepUpHeader = null;
-  await page.route("**/manage/users/account", (route) => {
+  let releaseDeleteAccount;
+  const deleteAccountGate = new Promise((resolve) => {
+    releaseDeleteAccount = resolve;
+  });
+  await page.route("**/manage/users/account", async (route) => {
     if (route.request().method() === "DELETE") {
       deleteAccountStepUpHeader = route.request().headers()["x-step-up-token"];
+      await deleteAccountGate;
       signedIn = false;
       return route.fulfill({
         status: 200,
@@ -521,11 +555,41 @@ test("first-class Level 2 passkey signup, verification, discoverable sign-in, de
     page.locator(".ngdialog.ngdialog-theme-default--danger"),
   ).toHaveCount(1);
   await page.locator('.ngdialog input[type="text"]').fill("delete my account");
+  const deleteSubmit = page.locator(".ngdialog footer button.danger", {
+    hasText: "Delete account",
+  });
+  // Verify <reauth-fields> radio toggle on hybrid account:
+  // switching to password disables submit until filled and shows no premature error;
+  // switching back to passkey clears password and re-enables submit.
   await page
-    .locator(".ngdialog footer button.danger", { hasText: "Delete account" })
-    .click();
+    .locator('.ngdialog input[name="reauthMethod"][value="current"]')
+    .check();
+  await expect(
+    page.locator('.ngdialog input[name="currentPassword"]'),
+  ).toBeVisible();
+  await expect(deleteSubmit).toBeDisabled();
+  await expect(page.locator(".ngdialog .message")).toHaveCount(0);
+  await page
+    .locator('.ngdialog input[name="reauthMethod"][value="passkey"]')
+    .check();
+  await expect(
+    page.locator('.ngdialog input[name="currentPassword"]'),
+  ).toHaveCount(0);
+  await expect(deleteSubmit).toBeEnabled();
+
+  await deleteSubmit.click();
   await expect.poll(() => deleteAccountStepUpHeader).toBe("e2e-step-up-token");
+  // Modal MUST stay open (spinning) until backend confirms deletion,
+  // and Escape / close-button clicks must NOT dismiss it mid-flight!
+  await page.keyboard.press("Escape");
+  await page.locator(".ngdialog .ngdialog-close").click();
+  await expect(
+    page.locator(".ngdialog.ngdialog-theme-default--danger"),
+  ).toHaveCount(1);
+  await expect(deleteSubmit.locator(".ladda-lw__loading--up")).toBeVisible();
+  releaseDeleteAccount();
   await expect(page).toHaveURL(/\/$/);
+  await expect(page.locator(".ngdialog")).toHaveCount(0);
 
   // 6. Also test explicit "Use a passkey" button click (no conditional UI).
   signedIn = false;

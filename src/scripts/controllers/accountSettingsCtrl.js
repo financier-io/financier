@@ -1,8 +1,17 @@
 import confirmPasswordStepUpHtml from "../../views/modal/confirmPasswordStepUp.html?raw";
 import changePasswordHtml from "../../views/modal/changePassword.html?raw";
 import confirmDangerActionHtml from "../../views/modal/confirmDangerAction.html?raw";
+import renamePasskeyHtml from "../../views/modal/renamePasskey.html?raw";
 import requestChangeEmailHtml from "../../views/modal/requestChangeEmail.html?raw";
 import deleteAccountHtml from "../../views/modal/deleteAccount.html?raw";
+
+const USER_DISMISS_VALUES = new Set(["$escape", "$document", "$closeButton"]);
+
+function preventDismissWhileLoading(value) {
+  if (!USER_DISMISS_VALUES.has(value)) return true;
+  const ctrl = this?.data?.("$ngDialogControllerController");
+  return !ctrl?.loading;
+}
 
 function mapSecurityErrorKey(err, fallbackKey = "INTERNAL_ERROR", Passkey) {
   const code = err?.data?.errorMessage;
@@ -32,7 +41,7 @@ angular
   .module("financier")
   .controller(
     "accountSettingsCtrl",
-    function (User, Passkey, ngDialog, $q, $scope) {
+    function (User, Passkey, ngDialog, $q, $scope, $state) {
       this.passkeySupported = Passkey.isSupported();
       this.loading = true;
       this.loadFailed = false;
@@ -40,21 +49,21 @@ angular
       this.successMessage = null;
       this.hasPassword = true;
       this.passkeys = [];
-
       this.addingPasskey = false;
-      this.editingId = null;
-      this.editingName = "";
-      this.savingRename = false;
-      this.removingId = null;
-      this.removingPassword = false;
-      this.changingEmail = false;
-      this.deletingAccount = false;
 
       let destroyed = false;
+      let modalOpen = false;
       let stepUpCache = null;
       let loadSeq = 0;
 
-      const scrollToTop = () => {
+      const scrollToFeedback = () => {
+        if (typeof document !== "undefined") {
+          const el = document.getElementById("account-security-feedback");
+          if (el && typeof el.scrollIntoView === "function") {
+            el.scrollIntoView({ behavior: "smooth", block: "nearest" });
+            return;
+          }
+        }
         if (
           typeof window !== "undefined" &&
           typeof window.scrollTo === "function"
@@ -72,12 +81,8 @@ angular
         stepUpCache = null;
       };
 
-      const hasValidStepUp = (requirePasskey = false) =>
-        Boolean(
-          stepUpCache &&
-          Date.now() < stepUpCache.expiresAt &&
-          (!requirePasskey || stepUpCache.method === "passkey"),
-        );
+      const hasValidStepUp = () =>
+        Boolean(stepUpCache && Date.now() < stepUpCache.expiresAt);
 
       const cacheStepUp = (res) => {
         const ttlMs = Math.max(((res.expiresIn || 300) - 10) * 1000, 10000);
@@ -88,43 +93,74 @@ angular
         };
       };
 
-      const handleError = (
-        err,
-        fallbackKey = "INTERNAL_ERROR",
-        { treat404AsPasskeyNotFound = false } = {},
-      ) => {
+      const canUsePasskey = () =>
+        this.passkeySupported && this.passkeys.length > 0;
+
+      const hasOpenModal = () =>
+        modalOpen ||
+        (typeof ngDialog.getOpenDialogs === "function" &&
+          ngDialog.getOpenDialogs().length > 0);
+
+      const openDialogConfirm = (opts) => {
+        modalOpen = true;
+        return ngDialog
+          .openConfirm({
+            preCloseCallback: preventDismissWhileLoading,
+            ...opts,
+          })
+          .finally(() => {
+            modalOpen = false;
+          });
+      };
+
+      const openDialog = (opts) => {
+        modalOpen = true;
+        const dialog = ngDialog.open({
+          preCloseCallback: preventDismissWhileLoading,
+          ...opts,
+        });
+        $q.when(dialog?.closePromise).finally(() => {
+          modalOpen = false;
+        });
+        return dialog;
+      };
+
+      const ensureCanReauth = ({ requirePasskey = false } = {}) => {
+        if (requirePasskey || !this.hasPassword) {
+          if (!this.passkeySupported) {
+            this.error = "PASSKEYS_NOT_SUPPORTED";
+            scrollToFeedback();
+            return false;
+          }
+          if (this.passkeys.length < 1) {
+            this.error =
+              requirePasskey && this.hasPassword
+                ? "PASSKEY_REQUIRED_TO_REMOVE_PASSWORD"
+                : "PASSKEY_SIGNIN_FAILED";
+            scrollToFeedback();
+            return false;
+          }
+        }
+        return true;
+      };
+
+      const handleError = (err, fallbackKey = "INTERNAL_ERROR") => {
         const code = err?.data?.errorMessage;
         if (code === "stepUpRequired") {
           clearStepUpCache();
           this.error = "STEP_UP_EXPIRED";
-        } else if (
-          code === "passkeyNotFound" ||
-          (treat404AsPasskeyNotFound && err?.status === 404)
-        ) {
-          this.cancelRename();
-          this.error = "PASSKEY_NOT_FOUND";
-          loadSecurity({ preserveFeedback: true });
         } else {
           this.error = mapSecurityErrorKey(err, fallbackKey, Passkey);
         }
-        scrollToTop();
+        scrollToFeedback();
       };
 
-      this.isBusy = () =>
-        Boolean(
-          this.addingPasskey ||
-          this.savingRename ||
-          this.removingId ||
-          this.removingPassword ||
-          this.changingEmail ||
-          this.deletingAccount,
-        );
+      this.isBusy = () => Boolean(this.addingPasskey || hasOpenModal());
 
       const loadSecurity = ({ preserveFeedback = false } = {}) => {
         const seq = ++loadSeq;
         this.loading = true;
         this.loadFailed = false;
-        this.cancelRename();
         if (!preserveFeedback) resetFeedback();
 
         return Passkey.getSecurity()
@@ -146,150 +182,226 @@ angular
       this.retryLoad = () => loadSecurity();
 
       const openPasswordStepUpModal = () =>
-        ngDialog
-          .openConfirm({
-            template: confirmPasswordStepUpHtml,
-            controllerAs: "stepUpCtrl",
-            closeByNavigation: true,
-            controller: [
-              "$scope",
-              function ($dialogScope) {
-                let modalDestroyed = false;
-                this.password = "";
-                this.loading = false;
+        openDialogConfirm({
+          template: confirmPasswordStepUpHtml,
+          controllerAs: "stepUpCtrl",
+          closeByNavigation: true,
+          controller: [
+            "$scope",
+            function ($dialogScope) {
+              let modalDestroyed = false;
+              this.password = "";
+              this.loading = false;
+              this.error = null;
+
+              this.submit = () => {
+                if (this.loading || !this.password) return;
+                this.loading = true;
                 this.error = null;
 
-                this.submit = () => {
-                  if (this.loading || !this.password) return;
-                  this.loading = true;
-                  this.error = null;
+                return Passkey.stepUpWithPassword(this.password)
+                  .then((res) => {
+                    if (!modalDestroyed) {
+                      $dialogScope.confirm(res);
+                    }
+                  })
+                  .catch((err) => {
+                    if (!modalDestroyed) {
+                      this.error = mapSecurityErrorKey(
+                        err,
+                        "INTERNAL_ERROR",
+                        Passkey,
+                      );
+                    }
+                  })
+                  .finally(() => {
+                    if (!modalDestroyed) this.loading = false;
+                  });
+              };
 
-                  return Passkey.stepUpWithPassword(this.password)
-                    .then((res) => {
-                      if (!modalDestroyed) {
-                        $dialogScope.confirm(res);
-                      }
-                    })
-                    .catch((err) => {
-                      if (!modalDestroyed) {
-                        this.error = mapSecurityErrorKey(
-                          err,
-                          "INTERNAL_ERROR",
-                          Passkey,
-                        );
-                      }
-                    })
-                    .finally(() => {
-                      if (!modalDestroyed) this.loading = false;
-                    });
-                };
+              $dialogScope.$on("$destroy", () => {
+                modalDestroyed = true;
+              });
+            },
+          ],
+        }).then((res) => {
+          cacheStepUp(res);
+          return res;
+        });
 
-                $dialogScope.$on("$destroy", () => {
-                  modalDestroyed = true;
-                });
-              },
-            ],
-          })
-          .then((res) => {
-            cacheStepUp(res);
-            return res;
-          });
-
-      const openDangerConfirm = ({
+      // Open a native danger confirmation modal with unified reauth inside the
+      // same dialog. The modal stays open (spinning its submit button) until
+      // reauth and the destructive action both finish.
+      const openReauthDangerModal = ({
         titleKey,
         messageKey,
-        messageValues,
+        messageValues = {},
         confirmKey,
+        requirePasskey = false,
+        onConfirm,
+        onDetachedSuccess,
+        treat404AsPasskeyNotFound = false,
       }) => {
-        const dialogScope = $scope.$new(true);
-        dialogScope.titleKey = titleKey;
-        dialogScope.messageKey = messageKey;
-        dialogScope.messageValues = messageValues || {};
-        dialogScope.confirmKey = confirmKey;
+        const hasPassword = this.hasPassword;
+        const passkeyAvailable = canUsePasskey();
 
-        return ngDialog
-          .openConfirm({
-            template: confirmDangerActionHtml,
-            scope: dialogScope,
-            closeByNavigation: true,
-            className:
-              "ngdialog-theme-default ngdialog-theme-default--danger modal",
-          })
-          .finally(() => {
-            dialogScope.$destroy();
-          });
+        return openDialogConfirm({
+          template: confirmDangerActionHtml,
+          controllerAs: "dangerCtrl",
+          closeByNavigation: true,
+          className:
+            "ngdialog-theme-default ngdialog-theme-default--danger modal",
+          controller: [
+            "$scope",
+            function ($dialogScope) {
+              let modalDestroyed = false;
+              this.titleKey = titleKey;
+              this.messageKey = messageKey;
+              this.messageValues = messageValues;
+              this.confirmKey = confirmKey;
+              this.hasPassword = hasPassword;
+              this.canUsePasskey = passkeyAvailable;
+              this.requirePasskey = requirePasskey;
+              this.method =
+                requirePasskey || !hasPassword || passkeyAvailable
+                  ? "passkey"
+                  : "current";
+              this.currentPassword = "";
+              this.loading = false;
+              this.error = null;
+
+              this.submit = () => {
+                if (this.loading) return;
+                const usePasskey =
+                  requirePasskey || !hasPassword || this.method === "passkey";
+                if (!usePasskey && !this.currentPassword) return;
+
+                let stepUpDone = false;
+                this.loading = true;
+                this.error = null;
+
+                const stepUpPromise = usePasskey
+                  ? Passkey.stepUpWithPasskey()
+                  : Passkey.stepUpWithPassword(this.currentPassword);
+
+                return stepUpPromise
+                  .then((res) => {
+                    if (modalDestroyed) return;
+                    stepUpDone = true;
+                    return onConfirm(res.stepUpToken).then((data) => {
+                      clearStepUpCache();
+                      if (!modalDestroyed) {
+                        $dialogScope.confirm(data);
+                      } else if (!destroyed && onDetachedSuccess) {
+                        onDetachedSuccess(data);
+                      }
+                    });
+                  })
+                  .catch((err) => {
+                    if (modalDestroyed || Passkey.isUserCanceledError(err)) {
+                      return;
+                    }
+                    const code = err?.data?.errorMessage;
+                    if (
+                      code === "passkeyNotFound" ||
+                      (stepUpDone &&
+                        treat404AsPasskeyNotFound &&
+                        err?.status === 404)
+                    ) {
+                      $dialogScope.confirm({ passkeyNotFound: true });
+                      return;
+                    }
+                    this.error = mapSecurityErrorKey(
+                      err,
+                      "INTERNAL_ERROR",
+                      Passkey,
+                    );
+                  })
+                  .finally(() => {
+                    if (!modalDestroyed) this.loading = false;
+                  });
+              };
+
+              $dialogScope.$on("$destroy", () => {
+                modalDestroyed = true;
+                Passkey.cancelPending();
+              });
+            },
+          ],
+        });
       };
 
-      // Reuse cached step-up token, try passkey step-up directly when available
-      // (falling back to the native password step-up modal on hybrid accounts if
-      // canceled or unavailable), or prompt via modal on password-only accounts.
-      const withStepUp = (
-        {
-          requirePasskey = false,
-          forceFresh = false,
-          busyFlag,
-          busyValue = true,
-          idleValue = false,
-          fallbackError = "INTERNAL_ERROR",
-        },
-        actionFn,
-      ) => {
-        const runAction = (stepUpToken, freshStepUp) => {
+      // Step-up flow for Add passkey (which runs a WebAuthn registration
+      // ceremony itself, so caching the step-up token enables 1-click Safari
+      // retry if WebKit drops transient activation after step-up).
+      this.addPasskey = () => {
+        if (this.isBusy()) return;
+        resetFeedback();
+
+        const runRegister = (stepUpToken, freshStepUp) => {
           this.error = null;
-          this[busyFlag] = busyValue;
-          return $q.when(actionFn(stepUpToken, { freshStepUp })).finally(() => {
-            if (!destroyed && this[busyFlag] === busyValue) {
-              this[busyFlag] = idleValue;
-            }
-          });
+          this.addingPasskey = true;
+          return $q
+            .when(
+              Passkey.register({ stepUpToken })
+                .then((data) => {
+                  if (destroyed) return;
+                  this.hasPassword = Boolean(data.hasPassword);
+                  this.passkeys = data.passkeys || [];
+                  this.successMessage = "PASSKEY_ADDED";
+                })
+                .catch((err) => {
+                  if (destroyed) return;
+                  if (Passkey.isUserCanceledError(err)) {
+                    if (freshStepUp && hasValidStepUp()) {
+                      this.successMessage = "STEP_UP_READY_CREATE_PASSKEY";
+                    }
+                    return;
+                  }
+                  handleError(err, "PASSKEY_ADD_ERROR");
+                }),
+            )
+            .finally(() => {
+              if (!destroyed) this.addingPasskey = false;
+            });
         };
 
         const fallbackToPasswordModal = () =>
           openPasswordStepUpModal().then(
-            (res) => (destroyed ? undefined : runAction(res.stepUpToken, true)),
+            (res) =>
+              destroyed ? undefined : runRegister(res.stepUpToken, true),
             () => {},
           );
 
-        if (!forceFresh && hasValidStepUp(requirePasskey)) {
-          return runAction(stepUpCache.token, false);
+        if (hasValidStepUp()) {
+          return runRegister(stepUpCache.token, false);
         }
 
-        const canUsePasskey = this.passkeySupported && this.passkeys.length > 0;
-        if (requirePasskey || !this.hasPassword || canUsePasskey) {
-          if (!this.passkeySupported) {
-            this.error = "PASSKEYS_NOT_SUPPORTED";
-            return $q.when();
-          }
-          if (this.passkeys.length < 1) {
-            this.error = "PASSKEY_REQUIRED_TO_REMOVE_PASSWORD";
+        if (!this.hasPassword || canUsePasskey()) {
+          if (!ensureCanReauth({ requirePasskey: !this.hasPassword })) {
             return $q.when();
           }
 
-          this[busyFlag] = busyValue;
+          this.addingPasskey = true;
           return Passkey.stepUpWithPasskey().then(
             (res) => {
               if (destroyed) return;
               cacheStepUp(res);
-              // Keep busyFlag continuously active across step-up + action so
-              // the button spinner never flickers off and back on.
-              return runAction(res.stepUpToken, true);
+              // Keep addingPasskey continuously true across step-up + register.
+              return runRegister(res.stepUpToken, true);
             },
             (err) => {
               if (destroyed) return;
-              if (this[busyFlag] === busyValue) {
-                this[busyFlag] = idleValue;
-              }
+              this.addingPasskey = false;
               if (Passkey.isUserCanceledError(err)) {
-                if (!requirePasskey && this.hasPassword) {
-                  return fallbackToPasswordModal();
-                }
+                if (this.hasPassword) return fallbackToPasswordModal();
                 return;
               }
-              handleError(err, fallbackError);
+              handleError(err, "PASSKEY_ADD_ERROR");
               const isRateLimited =
                 err?.status === 429 ||
                 err?.data?.errorMessage === "accountLocked";
-              if (!requirePasskey && this.hasPassword && !isRateLimited) {
+              if (this.hasPassword && !isRateLimited) {
                 return fallbackToPasswordModal();
               }
             },
@@ -299,80 +411,72 @@ angular
         return fallbackToPasswordModal();
       };
 
-      this.addPasskey = () => {
+      this.openRenameModal = (passkey) => {
         if (this.isBusy()) return;
         resetFeedback();
-        this.cancelRename();
 
-        return withStepUp(
-          { busyFlag: "addingPasskey", fallbackError: "PASSKEY_ADD_ERROR" },
-          (stepUpToken, { freshStepUp = false } = {}) =>
-            Passkey.register({ stepUpToken })
-              .then((data) => {
-                if (destroyed) return;
-                this.hasPassword = Boolean(data.hasPassword);
-                this.passkeys = data.passkeys || [];
-                this.successMessage = "PASSKEY_ADDED";
-              })
-              .catch((err) => {
-                if (destroyed) return;
-                if (Passkey.isUserCanceledError(err)) {
-                  // Safari/WebKit may drop transient activation after step-up;
-                  // the token stays cached so clicking Add passkey again works
-                  // immediately without re-entering credentials.
-                  if (freshStepUp && hasValidStepUp(false)) {
-                    this.successMessage = "STEP_UP_READY_CREATE_PASSKEY";
-                  }
-                  return;
-                }
-                handleError(err, "PASSKEY_ADD_ERROR");
-              }),
-        );
-      };
+        const applyRename = (data) => {
+          if (destroyed || !data) return;
+          if (data.passkeyNotFound) {
+            this.error = "PASSKEY_NOT_FOUND";
+            scrollToFeedback();
+            loadSecurity({ preserveFeedback: true });
+            return;
+          }
+          this.passkeys = data.passkeys || [];
+          this.successMessage = "PASSKEY_RENAMED";
+        };
 
-      this.startRename = (passkey) => {
-        if (this.isBusy()) return;
-        resetFeedback();
-        this.editingId = passkey.id;
-        this.editingName = passkey.name;
-      };
+        return openDialogConfirm({
+          template: renamePasskeyHtml,
+          controllerAs: "renamePasskeyCtrl",
+          closeByNavigation: true,
+          controller: [
+            "$scope",
+            function ($dialogScope) {
+              let modalDestroyed = false;
+              this.name = passkey.name;
+              this.loading = false;
+              this.error = null;
 
-      this.cancelRename = () => {
-        this.editingId = null;
-        this.editingName = "";
-      };
+              this.submit = () => {
+                const trimmed = (this.name || "").trim();
+                if (this.loading || !trimmed) return;
+                this.loading = true;
+                this.error = null;
 
-      this.handleRenameKeydown = ($event) => {
-        if ($event.key === "Escape") {
-          $event.preventDefault();
-          $event.stopPropagation();
-          this.cancelRename();
-        }
-      };
+                return Passkey.rename(passkey.id, trimmed)
+                  .then((data) => {
+                    if (!modalDestroyed) {
+                      $dialogScope.confirm(data);
+                    } else {
+                      applyRename(data);
+                    }
+                  })
+                  .catch((err) => {
+                    if (modalDestroyed) return;
+                    const code = err?.data?.errorMessage;
+                    if (code === "passkeyNotFound" || err?.status === 404) {
+                      $dialogScope.confirm({ passkeyNotFound: true });
+                      return;
+                    }
+                    this.error = mapSecurityErrorKey(
+                      err,
+                      "INTERNAL_ERROR",
+                      Passkey,
+                    );
+                  })
+                  .finally(() => {
+                    if (!modalDestroyed) this.loading = false;
+                  });
+              };
 
-      this.saveRename = (passkey) => {
-        const trimmed = (this.editingName || "").trim();
-        if (!trimmed || this.isBusy()) return;
-        resetFeedback();
-        this.savingRename = true;
-
-        return Passkey.rename(passkey.id, trimmed)
-          .then((data) => {
-            if (destroyed) return;
-            this.passkeys = data.passkeys || [];
-            this.cancelRename();
-            this.successMessage = "PASSKEY_RENAMED";
-          })
-          .catch((err) => {
-            if (!destroyed) {
-              handleError(err, "INTERNAL_ERROR", {
-                treat404AsPasskeyNotFound: true,
+              $dialogScope.$on("$destroy", () => {
+                modalDestroyed = true;
               });
-            }
-          })
-          .finally(() => {
-            if (!destroyed) this.savingRename = false;
-          });
+            },
+          ],
+        }).then(applyRename, () => {});
       };
 
       const cannotRemovePasskeyReason = () => {
@@ -385,243 +489,257 @@ angular
       this.removePasskey = (passkey) => {
         if (this.isBusy()) return;
         resetFeedback();
-        this.cancelRename();
 
         const reason = cannotRemovePasskeyReason();
         if (reason) {
           this.error = reason;
+          scrollToFeedback();
           return;
         }
 
-        return openDangerConfirm({
+        const applyRemove = (data) => {
+          if (destroyed || !data) return;
+          if (data.passkeyNotFound) {
+            this.error = "PASSKEY_NOT_FOUND";
+            scrollToFeedback();
+            loadSecurity({ preserveFeedback: true });
+            return;
+          }
+          this.hasPassword = Boolean(data.hasPassword);
+          this.passkeys = data.passkeys || [];
+          this.successMessage = "PASSKEY_REMOVED";
+        };
+
+        return openReauthDangerModal({
           titleKey: "REMOVE_PASSKEY_TITLE",
           messageKey: "REMOVE_PASSKEY_CONFIRM_MESSAGE",
           messageValues: { name: passkey.name },
           confirmKey: "REMOVE",
-        }).then(
-          () => {
-            if (destroyed) return;
-            return withStepUp(
-              {
-                requirePasskey: !this.hasPassword,
-                busyFlag: "removingId",
-                busyValue: passkey.id,
-                idleValue: null,
-              },
-              (stepUpToken) =>
-                Passkey.remove(passkey.id, { stepUpToken })
-                  .then((data) => {
-                    if (destroyed) return;
-                    this.hasPassword = Boolean(data.hasPassword);
-                    this.passkeys = data.passkeys || [];
-                    if (!this.hasPassword) clearStepUpCache();
-                    this.successMessage = "PASSKEY_REMOVED";
-                  })
-                  .catch((err) => {
-                    if (!destroyed && !Passkey.isUserCanceledError(err)) {
-                      handleError(err, "INTERNAL_ERROR", {
-                        treat404AsPasskeyNotFound: true,
-                      });
-                    }
-                  }),
-            );
-          },
-          () => {},
-        );
+          requirePasskey: !this.hasPassword,
+          treat404AsPasskeyNotFound: true,
+          onConfirm: (stepUpToken) =>
+            Passkey.remove(passkey.id, { stepUpToken }),
+          onDetachedSuccess: applyRemove,
+        }).then(applyRemove, () => {});
       };
 
       this.openPasswordModal = () => {
         if (this.isBusy()) return;
         resetFeedback();
-        this.cancelRename();
+
+        if (!this.hasPassword && !ensureCanReauth({ requirePasskey: true })) {
+          return;
+        }
 
         const hasPassword = this.hasPassword;
-        const canUsePasskey = this.passkeySupported && this.passkeys.length > 0;
+        const passkeyAvailable = canUsePasskey();
 
-        return ngDialog
-          .openConfirm({
-            template: changePasswordHtml,
-            controllerAs: "changePasswordCtrl",
-            closeByNavigation: true,
-            controller: [
-              "$scope",
-              function ($dialogScope) {
-                let modalDestroyed = false;
-                this.hasPassword = hasPassword;
-                this.canUsePasskey = canUsePasskey;
-                this.method =
-                  !hasPassword || canUsePasskey ? "passkey" : "current";
-                this.currentPassword = "";
-                this.newPassword = "";
-                this.loading = false;
+        const applyPasswordUpdate = (data) => {
+          if (destroyed || !data) return;
+          this.hasPassword = Boolean(data.hasPassword);
+          this.passkeys = data.passkeys || this.passkeys;
+          this.successMessage = "PASSWORD_SAVED";
+        };
+
+        return openDialogConfirm({
+          template: changePasswordHtml,
+          controllerAs: "changePasswordCtrl",
+          closeByNavigation: true,
+          controller: [
+            "$scope",
+            function ($dialogScope) {
+              let modalDestroyed = false;
+              this.hasPassword = hasPassword;
+              this.canUsePasskey = passkeyAvailable;
+              this.method =
+                !hasPassword || passkeyAvailable ? "passkey" : "current";
+              this.currentPassword = "";
+              this.newPassword = "";
+              this.loading = false;
+              this.error = null;
+
+              this.submit = () => {
+                if (
+                  this.loading ||
+                  !this.newPassword ||
+                  this.newPassword.length < 6
+                ) {
+                  return;
+                }
+                const usePasskeyReauth =
+                  !this.hasPassword || this.method === "passkey";
+                if (!usePasskeyReauth && !this.currentPassword) return;
+
                 this.error = null;
+                this.loading = true;
 
-                this.submit = () => {
-                  if (
-                    this.loading ||
-                    !this.newPassword ||
-                    this.newPassword.length < 6
-                  ) {
-                    return;
-                  }
-                  const usePasskeyReauth =
-                    !this.hasPassword || this.method === "passkey";
-                  if (!usePasskeyReauth && !this.currentPassword) return;
-
-                  this.error = null;
-                  this.loading = true;
-
-                  const persist = (payload) =>
-                    Passkey.setPassword(payload).then((data) => {
-                      clearStepUpCache();
-                      if (modalDestroyed || !data) return;
+                const persist = (payload) =>
+                  Passkey.setPassword(payload).then((data) => {
+                    clearStepUpCache();
+                    if (!data) return;
+                    if (!modalDestroyed) {
                       $dialogScope.confirm(data);
-                    });
+                    } else {
+                      applyPasswordUpdate(data);
+                    }
+                  });
 
-                  let promise;
-                  if (!usePasskeyReauth) {
-                    promise = persist({
+                let promise;
+                if (!usePasskeyReauth) {
+                  promise = persist({
+                    newPassword: this.newPassword,
+                    currentPassword: this.currentPassword,
+                  });
+                } else {
+                  promise = Passkey.stepUpWithPasskey().then((res) => {
+                    if (modalDestroyed) return;
+                    return persist({
                       newPassword: this.newPassword,
-                      currentPassword: this.currentPassword,
+                      stepUpToken: res.stepUpToken,
                     });
-                  } else if (hasValidStepUp(true)) {
-                    promise = persist({
-                      newPassword: this.newPassword,
-                      stepUpToken: stepUpCache.token,
-                    });
-                  } else {
-                    promise = Passkey.stepUpWithPasskey().then((res) => {
-                      if (modalDestroyed) return;
-                      cacheStepUp(res);
-                      return persist({
-                        newPassword: this.newPassword,
-                        stepUpToken: res.stepUpToken,
-                      });
-                    });
-                  }
+                  });
+                }
 
-                  return promise
-                    .catch((err) => {
-                      if (modalDestroyed || Passkey.isUserCanceledError(err)) {
-                        return;
-                      }
-                      if (err?.data?.errorMessage === "stepUpRequired") {
-                        clearStepUpCache();
-                      }
-                      this.error = mapSecurityErrorKey(
-                        err,
-                        "INTERNAL_ERROR",
-                        Passkey,
-                      );
-                    })
-                    .finally(() => {
-                      if (!modalDestroyed) this.loading = false;
-                    });
-                };
+                return promise
+                  .catch((err) => {
+                    if (modalDestroyed || Passkey.isUserCanceledError(err)) {
+                      return;
+                    }
+                    this.error = mapSecurityErrorKey(
+                      err,
+                      "INTERNAL_ERROR",
+                      Passkey,
+                    );
+                  })
+                  .finally(() => {
+                    if (!modalDestroyed) this.loading = false;
+                  });
+              };
 
-                $dialogScope.$on("$destroy", () => {
-                  modalDestroyed = true;
-                  Passkey.cancelPending();
-                });
-              },
-            ],
-          })
-          .then(
-            (data) => {
-              if (destroyed || !data) return;
-              this.hasPassword = Boolean(data.hasPassword);
-              this.passkeys = data.passkeys || this.passkeys;
-              this.successMessage = "PASSWORD_SAVED";
+              $dialogScope.$on("$destroy", () => {
+                modalDestroyed = true;
+                Passkey.cancelPending();
+              });
             },
-            () => {},
-          );
+          ],
+        }).then(applyPasswordUpdate, () => {});
       };
 
       this.removePassword = () => {
         if (this.isBusy() || !this.hasPassword) return;
         resetFeedback();
-        this.cancelRename();
 
         if (this.passkeys.length < 1) {
           this.error = "PASSKEY_REQUIRED_TO_REMOVE_PASSWORD";
+          scrollToFeedback();
           return;
         }
+        if (!ensureCanReauth({ requirePasskey: true })) return;
 
-        return openDangerConfirm({
+        const applyRemovePassword = (data) => {
+          if (destroyed || !data) return;
+          this.hasPassword = Boolean(data.hasPassword);
+          this.passkeys = data.passkeys || this.passkeys;
+          this.successMessage = "PASSWORD_REMOVED";
+        };
+
+        return openReauthDangerModal({
           titleKey: "REMOVE_PASSWORD_TITLE",
           messageKey: "CONFIRM_REMOVE_PASSWORD",
           confirmKey: "REMOVE_PASSWORD",
-        }).then(
-          () => {
-            if (destroyed) return;
-            return withStepUp(
-              { requirePasskey: true, busyFlag: "removingPassword" },
-              (stepUpToken) =>
-                Passkey.removePassword({ stepUpToken })
-                  .then((data) => {
-                    if (destroyed) return;
-                    clearStepUpCache();
-                    this.hasPassword = Boolean(data.hasPassword);
-                    this.passkeys = data.passkeys || this.passkeys;
-                    this.successMessage = "PASSWORD_REMOVED";
-                  })
-                  .catch((err) => {
-                    if (!destroyed && !Passkey.isUserCanceledError(err)) {
-                      handleError(err);
-                    }
-                  }),
-            );
-          },
-          () => {},
-        );
+          requirePasskey: true,
+          onConfirm: (stepUpToken) => Passkey.removePassword({ stepUpToken }),
+          onDetachedSuccess: applyRemovePassword,
+        }).then(applyRemovePassword, () => {});
       };
 
       this.changeEmail = () => {
         if (this.loading || this.loadFailed || this.isBusy()) return;
         resetFeedback();
-        this.cancelRename();
 
-        return withStepUp({ busyFlag: "changingEmail" }, (stepUpToken) => {
-          ngDialog.open({
-            template: requestChangeEmailHtml,
-            controller: "requestChangeEmailCtrl as requestChangeEmailCtrl",
-            closeByNavigation: true,
-            resolve: {
-              currentEmail: () => $scope.userCtrl?.email,
-              stepUpToken: () => stepUpToken,
-              onStepUpExpired: () => () => {
-                clearStepUpCache();
-                if (!destroyed) {
-                  this.error = "STEP_UP_EXPIRED";
-                  scrollToTop();
-                }
-              },
-            },
-          });
+        if (!ensureCanReauth()) return;
+
+        const hasPassword = this.hasPassword;
+        const passkeyAvailable = canUsePasskey();
+
+        openDialog({
+          template: requestChangeEmailHtml,
+          controller: "requestChangeEmailCtrl as requestChangeEmailCtrl",
+          closeByNavigation: true,
+          resolve: {
+            currentEmail: () => $scope.userCtrl?.email,
+            hasPassword: () => hasPassword,
+            canUsePasskey: () => passkeyAvailable,
+          },
         });
       };
 
       this.deleteAccount = () => {
         if (this.loading || this.loadFailed || this.isBusy()) return;
         resetFeedback();
-        this.cancelRename();
+
+        if (!ensureCanReauth()) return;
+
+        const hasPassword = this.hasPassword;
+        const passkeyAvailable = canUsePasskey();
         const userCtrl = $scope.userCtrl;
 
-        return ngDialog
-          .openConfirm({
-            template: deleteAccountHtml,
-            closeByNavigation: true,
-            className:
-              "ngdialog-theme-default ngdialog-theme-default--danger modal",
-          })
-          .then(
-            () => {
-              if (destroyed) return;
-              return withStepUp(
-                { busyFlag: "deletingAccount", forceFresh: true },
-                (stepUpToken) =>
-                  User.deleteAccount({ stepUpToken })
-                    .then((res) => {
+        return openDialogConfirm({
+          template: deleteAccountHtml,
+          controllerAs: "deleteAccountCtrl",
+          closeByNavigation: true,
+          className:
+            "ngdialog-theme-default ngdialog-theme-default--danger modal",
+          controller: [
+            "$scope",
+            "$translate",
+            function ($dialogScope, $translate) {
+              let modalDestroyed = false;
+              this.confirmText = "";
+              this.hasPassword = hasPassword;
+              this.canUsePasskey = passkeyAvailable;
+              this.method =
+                !hasPassword || passkeyAvailable ? "passkey" : "current";
+              this.currentPassword = "";
+              this.loading = false;
+              this.error = null;
+
+              const finishSignOut = () => {
+                const logoutPromise = userCtrl?.logout
+                  ? userCtrl.logout()
+                  : $q.when();
+                return $q.when(logoutPromise).catch(() => {
+                  if (userCtrl) {
+                    userCtrl.email = null;
+                    userCtrl.subscription = null;
+                    userCtrl.source = null;
+                    userCtrl.isFree = true;
+                  }
+                  return $state.go("user.budget");
+                });
+              };
+
+              this.submit = () => {
+                const expectedPhrase = $translate.instant(
+                  "DELETE_ACCOUNT_CONFIRM_PHRASE",
+                );
+                if (this.loading || this.confirmText !== expectedPhrase) {
+                  return;
+                }
+                const usePasskey = !hasPassword || this.method === "passkey";
+                if (!usePasskey && !this.currentPassword) return;
+
+                this.loading = true;
+                this.error = null;
+
+                const stepUpPromise = usePasskey
+                  ? Passkey.stepUpWithPasskey()
+                  : Passkey.stepUpWithPassword(this.currentPassword);
+
+                return stepUpPromise
+                  .then(({ stepUpToken }) => {
+                    if (modalDestroyed) return;
+                    return User.deleteAccount({ stepUpToken }).then((res) => {
                       clearStepUpCache();
                       if (res?.signal) {
                         Passkey.syncSignals(res.signal, {
@@ -629,19 +747,35 @@ angular
                           syncCredentials: true,
                         });
                       }
-                      if (userCtrl?.logout) {
-                        return userCtrl.logout();
-                      }
-                    })
-                    .catch((err) => {
-                      if (!destroyed && !Passkey.isUserCanceledError(err)) {
-                        handleError(err);
-                      }
-                    }),
-              );
+                      return finishSignOut().then(() => {
+                        if (!modalDestroyed) {
+                          $dialogScope.confirm(res);
+                        }
+                      });
+                    });
+                  })
+                  .catch((err) => {
+                    if (modalDestroyed || Passkey.isUserCanceledError(err)) {
+                      return;
+                    }
+                    this.error = mapSecurityErrorKey(
+                      err,
+                      "INTERNAL_ERROR",
+                      Passkey,
+                    );
+                  })
+                  .finally(() => {
+                    if (!modalDestroyed) this.loading = false;
+                  });
+              };
+
+              $dialogScope.$on("$destroy", () => {
+                modalDestroyed = true;
+                Passkey.cancelPending();
+              });
             },
-            () => {},
-          );
+          ],
+        }).catch(() => {});
       };
 
       let lastEmail;
