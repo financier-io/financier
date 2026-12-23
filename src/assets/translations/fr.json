@@ -368,14 +368,18 @@
   "STEP_UP_PASSWORD_PROMPT": "Saisissez votre mot de passe actuel pour continuer.",
   "STEP_UP_EXPIRED": "Votre vérification a expiré. Veuillez réessayer pour confirmer votre identité.",
   "CONTINUE": "Continuer",
-  "CONFIRM_REMOVE_PASSKEY": "Supprimer cette clé d'accès ?",
   "PASSWORDLESS_UNSUPPORTED_BROWSER_HINT": "Ouvrez cette page dans un navigateur prenant en charge les clés d'accès, ou utilisez la récupération du compte, pour ajouter un mot de passe.",
-  "STEP_UP_READY_CREATE_PASSKEY": "Prêt. Cliquez ci-dessous pour terminer la création de votre clé.",
-  "CREATE_PASSKEY_NOW": "Créer une clé d'accès",
+  "STEP_UP_READY_CREATE_PASSKEY": "Identité confirmée. Cliquez de nouveau sur \"Ajouter une clé\" pour terminer la création.",
   "CONFIRM_REMOVE_PASSWORD": "Supprimer votre mot de passe ? Vous vous connecterez avec vos clés d'accès ou par e-mail de récupération.",
   "PASSKEY_NOT_FOUND": "Cette clé d'accès a déjà été supprimée. Votre liste a été actualisée.",
   "RECOVERY_PASSWORD_TITLE": "Définir un nouveau mot de passe",
   "RECOVERY_PASSKEY_TITLE": "Ajouter une nouvelle clé d'accès",
   "RECOVERY_PASSKEY_FOOTNOTE": "Supprime l'ancien mot de passe et déconnecte les autres appareils.",
-  "SIGNUP_WITH_PASSKEY": "S'inscrire avec une clé d'accès"
+  "SIGNUP_WITH_PASSKEY": "S'inscrire avec une clé d'accès",
+  "CONFIRM_YOUR_PASSWORD": "Confirmez votre mot de passe",
+  "REMOVE_PASSKEY_TITLE": "Supprimer la clé d'accès",
+  "REMOVE_PASSKEY_CONFIRM_MESSAGE": "Voulez-vous vraiment supprimer \"{{name}}\" ?",
+  "REMOVE_PASSWORD_TITLE": "Supprimer le mot de passe",
+  "ACCOUNT_SIGNIN_REQUIRED": "Connectez-vous à votre compte pour gérer votre e-mail, vos clés d'accès et votre mot de passe.",
+  "DELETE_ACCOUNT_SECTION_DESCRIPTION": "Supprimez définitivement votre compte, annulez votre abonnement et effacez vos données synchronisées de nos serveurs."
 }

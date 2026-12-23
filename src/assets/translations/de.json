@@ -368,14 +368,18 @@
   "STEP_UP_PASSWORD_PROMPT": "Gib dein aktuelles Passwort ein, um fortzufahren.",
   "STEP_UP_EXPIRED": "Deine Bestätigung ist abgelaufen. Bitte versuche es erneut.",
   "CONTINUE": "Weiter",
-  "CONFIRM_REMOVE_PASSKEY": "Diesen Passkey entfernen?",
   "PASSWORDLESS_UNSUPPORTED_BROWSER_HINT": "Öffne diese Seite in einem Passkey-fähigen Browser oder nutze die Kontowiederherstellung, um ein Passwort hinzuzufügen.",
-  "STEP_UP_READY_CREATE_PASSKEY": "Bereit. Klicke unten, um deinen Passkey zu erstellen.",
-  "CREATE_PASSKEY_NOW": "Passkey erstellen",
+  "STEP_UP_READY_CREATE_PASSKEY": "Identität bestätigt. Klicke erneut auf \"Passkey hinzufügen\", um deinen Passkey zu erstellen.",
   "CONFIRM_REMOVE_PASSWORD": "Passwort entfernen? Du meldest dich dann mit Passkeys oder per E-Mail-Wiederherstellung an.",
   "PASSKEY_NOT_FOUND": "Dieser Passkey wurde bereits entfernt. Deine Passkey-Liste wurde aktualisiert.",
   "RECOVERY_PASSWORD_TITLE": "Neues Passwort festlegen",
   "RECOVERY_PASSKEY_TITLE": "Neuen Passkey hinzufügen",
   "RECOVERY_PASSKEY_FOOTNOTE": "Entfernt ein früheres Passwort und meldet andere Geräte ab.",
-  "SIGNUP_WITH_PASSKEY": "Mit Passkey registrieren"
+  "SIGNUP_WITH_PASSKEY": "Mit Passkey registrieren",
+  "CONFIRM_YOUR_PASSWORD": "Passwort bestätigen",
+  "REMOVE_PASSKEY_TITLE": "Passkey entfernen",
+  "REMOVE_PASSKEY_CONFIRM_MESSAGE": "Möchtest du \"{{name}}\" wirklich entfernen?",
+  "REMOVE_PASSWORD_TITLE": "Passwort entfernen",
+  "ACCOUNT_SIGNIN_REQUIRED": "Melde dich bei deinem Konto an, um E-Mail, Passkeys und Passwort zu verwalten.",
+  "DELETE_ACCOUNT_SECTION_DESCRIPTION": "Lösche dein Konto dauerhaft, kündige dein Abo und entferne synchronisierte Daten von unseren Servern."
 }

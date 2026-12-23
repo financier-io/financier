@@ -368,14 +368,18 @@
   "STEP_UP_PASSWORD_PROMPT": "Introduce tu contraseña actual para continuar.",
   "STEP_UP_EXPIRED": "Tu verificación caducó. Inténtalo de nuevo para confirmar tu identidad.",
   "CONTINUE": "Continuar",
-  "CONFIRM_REMOVE_PASSKEY": "¿Eliminar esta clave de acceso?",
   "PASSWORDLESS_UNSUPPORTED_BROWSER_HINT": "Abre esta página en un navegador compatible con claves de acceso, o usa la recuperación de cuenta, para añadir una contraseña.",
-  "STEP_UP_READY_CREATE_PASSKEY": "Listo. Haz clic abajo para terminar de crear tu clave de acceso.",
-  "CREATE_PASSKEY_NOW": "Crear clave de acceso",
+  "STEP_UP_READY_CREATE_PASSKEY": "Identidad confirmada. Haz clic de nuevo en \"Añadir clave\" para terminar de crearla.",
   "CONFIRM_REMOVE_PASSWORD": "¿Eliminar tu contraseña? Iniciarás sesión con claves de acceso o correo de recuperación.",
   "PASSKEY_NOT_FOUND": "Esa clave de acceso ya había sido eliminada. Se ha actualizado la lista.",
   "RECOVERY_PASSWORD_TITLE": "Establecer una nueva contraseña",
   "RECOVERY_PASSKEY_TITLE": "Añadir una nueva clave de acceso",
   "RECOVERY_PASSKEY_FOOTNOTE": "Elimina cualquier contraseña anterior y cierra sesión en otros dispositivos.",
-  "SIGNUP_WITH_PASSKEY": "Registrarse con una clave de acceso"
+  "SIGNUP_WITH_PASSKEY": "Registrarse con una clave de acceso",
+  "CONFIRM_YOUR_PASSWORD": "Confirma tu contraseña",
+  "REMOVE_PASSKEY_TITLE": "Eliminar clave de acceso",
+  "REMOVE_PASSKEY_CONFIRM_MESSAGE": "¿Seguro que quieres eliminar \"{{name}}\"?",
+  "REMOVE_PASSWORD_TITLE": "Eliminar contraseña",
+  "ACCOUNT_SIGNIN_REQUIRED": "Inicia sesión en tu cuenta para gestionar tu correo, claves de acceso y contraseña.",
+  "DELETE_ACCOUNT_SECTION_DESCRIPTION": "Elimina permanentemente tu cuenta, cancela tu suscripción y borra los datos sincronizados de nuestros servidores."
 }

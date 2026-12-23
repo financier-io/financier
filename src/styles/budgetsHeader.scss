@@ -9,6 +9,7 @@
   max-width: 800px;
   margin: 0 auto;
   display: flex;
+  min-width: 0;
 }
 
 .budgets-header__title {
@@ -16,18 +17,46 @@
   font-size: 1.5em;
   letter-spacing: 2px;
   line-height: 3.5rem;
+  text-decoration: none;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 
-  flex: 1;
+  flex: 1 1 auto;
+
+  @media (max-width: 640px) {
+    margin: 0 0.5em;
+    font-size: 1.2em;
+    letter-spacing: 1px;
+  }
 }
 
 .budgets-header__actions {
   margin: 0;
   padding: 0;
+  flex-shrink: 0;
+  white-space: nowrap;
 
   .sync-status {
     display: inline-block;
     line-height: 3.5rem;
     padding: 0 1em;
+
+    @media (max-width: 640px) {
+      padding: 0 0.5em;
+    }
+  }
+}
+
+.budgets-header__back-label {
+  display: inline-block;
+  vertical-align: top;
+
+  @media (max-width: 440px) {
+    max-width: 11em;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
 }
 
@@ -40,6 +69,11 @@
 
   cursor: pointer;
 
+  @media (max-width: 640px) {
+    padding: 0 0.6em;
+    font-size: 0.9em;
+  }
+
   &:hover,
   &.drop-enabled {
     background-color: rgba(0, 0, 0, 0.1);
@@ -50,5 +84,34 @@
     line-height: 3.5rem;
     vertical-align: top;
     padding-right: 0.5em;
+  }
+
+  i.budgets-header__user-icon {
+    display: none;
+    font-size: 1em;
+    padding-right: 0;
+
+    @media (max-width: 640px) {
+      display: inline-block;
+    }
+  }
+
+  i.budgets-header__caret {
+    font-size: 0.9em;
+    padding-right: 0;
+    padding-left: 0.45em;
+  }
+}
+
+.budgets-header__email {
+  display: inline-block;
+  max-width: 14em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  vertical-align: top;
+
+  @media (max-width: 640px) {
+    display: none;
   }
 }

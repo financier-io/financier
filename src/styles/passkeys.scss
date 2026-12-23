@@ -45,8 +45,8 @@
   }
 
   &:disabled {
-    opacity: 0.55;
-    cursor: not-allowed;
+    opacity: 0.65;
+    cursor: default;
   }
 }
 
@@ -153,7 +153,6 @@
 // Prevent core/message.scss heightEnter (1.2em + overflow:hidden) from clipping
 // multi-line alerts and status messages on modals and signup.
 .message--main,
-.security-modal .message,
 .signup .message {
   height: auto;
   overflow: visible;
@@ -161,21 +160,8 @@
   line-height: 1.4;
 }
 
-.security-modal .message--main {
-  margin-bottom: 0.75em;
-}
-
-.security-modal__step-up {
-  border: 1px solid #d8e8cf;
-  padding: 0.75em;
-  margin-bottom: 1em;
-  background: rgba($primary, 0.04);
-}
-
-.security-modal__confirm-remove {
-  margin-top: 0.5em;
-  padding-top: 0.5em;
-  border-top: 1px solid #eee;
+.modal .message--main {
+  margin-top: 0.75em;
 }
 
 .reset-password__inline-error {
@@ -186,140 +172,127 @@
   font-size: 0.95em;
 }
 
-.security-modal {
-  h3 {
-    text-align: left;
-    margin: 0 0 0.55em;
-    font-size: 0.95em;
-    color: $dark-gray;
-    border-bottom: 1px solid #eee;
-    padding-bottom: 0.25em;
+.account-settings {
+  padding: 1.5em 1em 2em;
+
+  .budgets__title {
+    margin-top: 1.25em;
+
+    &:first-child {
+      margin-top: 0;
+    }
   }
 }
 
-.security-modal__section {
-  &:not(:last-child) {
-    margin-bottom: 1.25em;
+.account-settings__banner {
+  margin-bottom: 1em;
+  padding: 0.65em 0.9em;
+  font-size: 0.95em;
+  border-left: 3px solid transparent;
+
+  &--error {
+    color: $danger;
+    background: rgba($danger, 0.06);
+    border-left-color: $danger;
+  }
+
+  &--success {
+    color: $dark-primary;
+    background: rgba($primary, 0.1);
+    border-left-color: $primary;
   }
 }
 
-.security-modal__description {
-  margin: 0 0 0.6em;
-  font-size: 0.85em;
-  color: $dark-gray;
-}
-
-.security-modal__muted {
-  margin: 0.4em 0 0.65em;
-  font-size: 0.85em;
-  color: $dark-gray;
-}
-
-.security-modal__hint {
-  margin: 0.35em 0 0;
-  font-size: 0.8em;
-  color: $dark-gray;
-}
-
-.security-modal__list {
+.account-settings__passkeys {
   list-style: none;
   padding: 0;
-  margin: 0 0 0.75em;
+  margin: 0 0 1em;
+  border-top: 1px solid #eee;
 }
 
-.security-modal__item {
-  border: 1px solid #e4e4e4;
-  padding: 0.55em 0.75em;
-  margin-bottom: 0.45em;
+.account-settings__passkey {
+  padding: 0.75em 0;
+  border-bottom: 1px solid #eee;
 }
 
-.security-modal__item-header {
+.account-settings__passkey-row {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   justify-content: space-between;
   flex-wrap: wrap;
-  gap: 0.35em 0.75em;
+  gap: 0.5em 1em;
 }
 
-.security-modal__item-title {
+.account-settings__passkey-info {
+  min-width: 0;
+  flex: 1 1 220px;
+}
+
+.account-settings__passkey-name {
   display: inline-flex;
   align-items: center;
-  gap: 0.4em;
-  font-size: 0.9em;
-  min-width: 0;
+  gap: 0.45em;
 
   strong {
     overflow-wrap: anywhere;
   }
 }
 
-.security-modal__item-meta {
-  font-size: 0.75em;
+.account-settings__passkey-meta {
+  font-size: 0.85em;
   color: $dark-gray;
   margin-top: 0.15em;
 }
 
-.security-modal__item-actions {
-  display: flex;
-  flex-shrink: 0;
-  gap: 0.65em;
-}
-
-.security-modal__link-button {
-  background: none;
-  border: 0;
-  padding: 0;
-  font-size: 0.8em;
-  color: $primary;
-  text-decoration: underline;
-
-  &--danger {
-    color: $danger;
-  }
-
-  &:disabled {
-    opacity: 0.4;
-    cursor: not-allowed;
-    text-decoration: none;
-  }
-}
-
-.security-modal__password-form {
-  margin-top: 0.65em;
-}
-
-.security-modal__inline-actions {
+.account-settings__passkey-actions,
+.account-settings__actions {
   display: flex;
   flex-wrap: wrap;
   gap: 0.5em;
-  margin-top: 0.45em;
 }
 
-.security-modal__danger-outline {
+.account-settings__rename-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5em;
+}
+
+.account-settings__input {
+  flex: 1 1 220px;
+  max-width: 320px;
+  padding: 5px 10px;
+  font-size: 1rem;
+  line-height: 1.5em;
+  border: 1px solid #bbb;
   background: $white;
-  color: $danger;
-  border: 1px solid rgba($danger, 0.55);
 
-  &:hover:not(:disabled) {
-    background: rgba($danger, 0.06);
-    border-color: $danger;
-  }
-
-  &:disabled {
-    opacity: 0.45;
-    cursor: not-allowed;
+  &:focus {
+    border-color: $primary;
+    outline: 0;
   }
 }
 
-.security-modal__method-toggle {
+.account-settings__hint {
+  font-size: 0.9em;
+  color: $dark-gray;
+}
+
+.password-modal__method-toggle {
   margin-bottom: 0.5em;
 }
 
-.modal form .security-modal__radio {
+.password-modal__hint {
+  font-size: 0.85em;
+  color: $dark-gray;
+  margin: 0.5em 0 0;
+}
+
+.modal form .password-modal__radio {
   display: flex;
   align-items: center;
   gap: 0.4em;
-  font-size: 0.85em;
+  font-size: 0.9em;
   margin: 0.25em 0;
 
   input[type="radio"] {
@@ -329,21 +302,5 @@
     margin: 0;
     padding: 0;
     border: 0;
-  }
-}
-
-.ngdialog.ngdialog-theme-default.ngdialog-theme-default--security {
-  padding-top: 48px;
-  padding-bottom: 48px;
-
-  .ngdialog-content {
-    width: 480px;
-    max-width: calc(100vw - 24px);
-  }
-}
-
-@media (max-width: 560px) {
-  .ngdialog.ngdialog-theme-default.ngdialog-theme-default--security {
-    padding: 16px 8px;
   }
 }
