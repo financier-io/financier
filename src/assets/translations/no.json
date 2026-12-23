@@ -368,14 +368,18 @@
   "STEP_UP_PASSWORD_PROMPT": "Skriv inn ditt nåværende passord for å fortsette.",
   "STEP_UP_EXPIRED": "Bekreftelsen utløp. Prøv igjen for å bekrefte identiteten din.",
   "CONTINUE": "Fortsett",
-  "CONFIRM_REMOVE_PASSKEY": "Fjerne denne passnøkkelen?",
   "PASSWORDLESS_UNSUPPORTED_BROWSER_HINT": "Åpne denne siden i en nettleser som støtter passnøkler, eller bruk kontogjenoppretting, for å legge til et passord.",
-  "STEP_UP_READY_CREATE_PASSKEY": "Klar. Klikk nedenfor for å fullføre opprettelsen av passnøkkelen.",
-  "CREATE_PASSKEY_NOW": "Opprett passnøkkel",
+  "STEP_UP_READY_CREATE_PASSKEY": "Identitet bekreftet. Klikk på \"Legg til passnøkkel\" igjen for å fullføre opprettelsen.",
   "CONFIRM_REMOVE_PASSWORD": "Fjerne passordet ditt? Du logger inn med passnøkler eller gjenopprettings-e-post.",
   "PASSKEY_NOT_FOUND": "Den passnøkkelen var allerede fjernet. Listen over passnøkler er oppdatert.",
   "RECOVERY_PASSWORD_TITLE": "Velg et nytt passord",
   "RECOVERY_PASSKEY_TITLE": "Legg til en ny passnøkkel",
   "RECOVERY_PASSKEY_FOOTNOTE": "Fjerner eventuelt tidligere passord og logger ut andre enheter.",
-  "SIGNUP_WITH_PASSKEY": "Registrer deg med passnøkkel"
+  "SIGNUP_WITH_PASSKEY": "Registrer deg med passnøkkel",
+  "CONFIRM_YOUR_PASSWORD": "Bekreft passordet ditt",
+  "REMOVE_PASSKEY_TITLE": "Fjern passnøkkel",
+  "REMOVE_PASSKEY_CONFIRM_MESSAGE": "Er du sikker på at du vil fjerne \"{{name}}\"?",
+  "REMOVE_PASSWORD_TITLE": "Fjern passord",
+  "ACCOUNT_SIGNIN_REQUIRED": "Logg inn på kontoen din for å administrere e-post, passnøkler og passord.",
+  "DELETE_ACCOUNT_SECTION_DESCRIPTION": "Slett kontoen din permanent, avslutt abonnementet og slett synkroniserte data fra serverne våre."
 }

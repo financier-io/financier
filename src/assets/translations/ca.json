@@ -368,14 +368,18 @@
   "STEP_UP_PASSWORD_PROMPT": "Introdueix la contrasenya actual per continuar.",
   "STEP_UP_EXPIRED": "La verificació ha caducat. Torna-ho a provar per confirmar la teva identitat.",
   "CONTINUE": "Continua",
-  "CONFIRM_REMOVE_PASSKEY": "Vols eliminar aquesta clau d'accés?",
   "PASSWORDLESS_UNSUPPORTED_BROWSER_HINT": "Obre aquesta pàgina en un navegador compatible amb claus d'accés, o fes servir la recuperació del compte, per afegir una contrasenya.",
-  "STEP_UP_READY_CREATE_PASSKEY": "Llest. Fes clic a continuació per acabar de crear la clau d'accés.",
-  "CREATE_PASSKEY_NOW": "Crea la clau d'accés",
+  "STEP_UP_READY_CREATE_PASSKEY": "Identitat confirmada. Torna a fer clic a \"Afegeix clau\" per acabar de crear-la.",
   "CONFIRM_REMOVE_PASSWORD": "Vols eliminar la contrasenya? Iniciaràs sessió amb claus d'accés o correu de recuperació.",
   "PASSKEY_NOT_FOUND": "Aquesta clau d'accés ja s'havia eliminat. S'ha actualitzat la llista.",
   "RECOVERY_PASSWORD_TITLE": "Estableix una contrasenya nova",
   "RECOVERY_PASSKEY_TITLE": "Afegeix una clau d'accés nova",
   "RECOVERY_PASSKEY_FOOTNOTE": "Elimina qualsevol contrasenya anterior i tanca la sessió en altres dispositius.",
-  "SIGNUP_WITH_PASSKEY": "Registra't amb una clau d'accés"
+  "SIGNUP_WITH_PASSKEY": "Registra't amb una clau d'accés",
+  "CONFIRM_YOUR_PASSWORD": "Confirma la teva contrasenya",
+  "REMOVE_PASSKEY_TITLE": "Elimina la clau d'accés",
+  "REMOVE_PASSKEY_CONFIRM_MESSAGE": "Segur que vols eliminar \"{{name}}\"?",
+  "REMOVE_PASSWORD_TITLE": "Elimina la contrasenya",
+  "ACCOUNT_SIGNIN_REQUIRED": "Inicia sessió al teu compte per gestionar el correu, les claus d'accés i la contrasenya.",
+  "DELETE_ACCOUNT_SECTION_DESCRIPTION": "Elimina permanentment el teu compte, cancel·la la subscripció i esborra les dades sincronitzades dels nostres servidors."
 }

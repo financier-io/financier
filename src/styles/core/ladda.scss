@@ -1,0 +1,76 @@
+// Override angular-ladda-lw animations so buttons keep their exact dimensions
+// while loading in modern browsers (where @keyframes display: none collapses
+// buttons) and transition smoothly even inside disable-ng-animate containers.
+.ladda-lw {
+  position: relative;
+  overflow: hidden;
+}
+
+.ladda-lw__text {
+  display: block;
+  transform: translateY(0);
+  opacity: 1;
+  transition:
+    transform 180ms ease,
+    opacity 180ms ease;
+}
+
+.ladda-lw__text--up {
+  animation: none;
+  transform: translateY(-1em);
+  opacity: 0;
+}
+
+.ladda-lw__text--up-remove {
+  animation: none;
+}
+
+.ladda-lw__loading-wrap {
+  pointer-events: none;
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 1.2em;
+  height: 1.2em;
+  transform: translate(-50%, -50%);
+}
+
+.ladda-lw__loading {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  transform: translateY(1em);
+  opacity: 0;
+  transition:
+    transform 180ms ease,
+    opacity 180ms ease;
+}
+
+.ladda-lw__loading::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 1.2em;
+  height: 1.2em;
+  border: 2px solid transparent;
+  border-top-color: currentColor;
+  border-left-color: currentColor;
+  border-radius: 50%;
+  opacity: 1;
+  animation: none;
+}
+
+.ladda-lw__loading--up {
+  animation: none;
+  transform: translateY(0);
+  opacity: 1;
+
+  &::after {
+    animation: loading-bar-spinner 500ms linear infinite;
+  }
+}
+
+.ladda-lw__loading--up-remove {
+  animation: none;
+}

@@ -28,14 +28,21 @@
         ></sync-status>
 
         <li
-          class="budgets-header__action"
+          class="budgets-header__action budgets-header__account"
           ng-if="userCtrl.email"
+          role="button"
+          tabindex="0"
+          title="{{userCtrl.email}}"
+          aria-label="{{userCtrl.email}}"
+          manage-account="userCtrl.manageAccount()"
           logout="userCtrl.logout()"
-          position="bottom center"
+          position="bottom right"
           logout-and-remove="userCtrl.logoutAndRemove()"
           ladda="userCtrl.logoutLoading"
         >
-          {{'LOGOUT' | translate}}
+          <i class="fa fa-user budgets-header__user-icon" aria-hidden="true"></i
+          ><span class="budgets-header__email">{{userCtrl.email}}</span
+          ><i class="fa fa-caret-down budgets-header__caret"></i>
         </li>
       </ul>
     </div>
@@ -245,32 +252,6 @@
           </button>
         </div>
       </div>
-    </div>
-
-    <div ng-if="userCtrl.email">
-      <div class="budgets__title">{{'MANAGE_ACCOUNT' | translate}}</div>
-
-      <p>
-        <button class="button" ng-click="userCtrl.manageSecurity()">
-          <i class="fa fa-key"></i> {{'PASSKEYS_AND_SECURITY' | translate}}
-        </button>
-      </p>
-
-      <p>
-        <button class="button" ng-click="userCtrl.changeEmail()">
-          {{'CHANGE_EMAIL' | translate}}
-        </button>
-      </p>
-
-      <p>
-        <button
-          class="button"
-          ladda="userCtrl.deleteAccountLoading"
-          ng-click="userCtrl.deleteAccount()"
-        >
-          {{'DELETE_ACCOUNT' | translate}}
-        </button>
-      </p>
     </div>
   </div>
 

@@ -2,7 +2,6 @@ import moment from "moment";
 import removeLocalDataHtml from "../../views/modal/removeLocalData.html?raw";
 import signinHtml from "../../views/modal/signin.html?raw";
 import requestChangeEmailHtml from "../../views/modal/requestChangeEmail.html?raw";
-import manageSecurityHtml from "../../views/modal/manageSecurity.html?raw";
 import deleteAccountHtml from "../../views/modal/deleteAccount.html?raw";
 
 angular
@@ -168,6 +167,9 @@ angular
             this.subscription = null;
             this.source = null;
             this.isFree = true;
+            if ($state.is("user.account")) {
+              $state.go("user.budget");
+            }
           })
           .finally(() => {
             this.logoutLoading = false;
@@ -184,13 +186,8 @@ angular
           .then(removeLocalData);
       };
 
-      this.manageSecurity = () => {
-        ngDialog.open({
-          template: manageSecurityHtml,
-          controller: "manageSecurityCtrl as manageSecurityCtrl",
-          className:
-            "ngdialog-theme-default ngdialog-theme-default--security modal",
-        });
+      this.manageAccount = () => {
+        $state.go("user.account");
       };
 
       this.changeEmail = () => {

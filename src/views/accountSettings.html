@@ -1,0 +1,313 @@
+<div class="budgets__wrapper">
+  <staging-warning></staging-warning>
+  <apply-update></apply-update>
+
+  <div class="budgets-header">
+    <div class="budgets-header__container">
+      <a class="budgets-header__title" ui-sref="user.budget">Financier</a>
+
+      <ul class="budgets-header__actions">
+        <li class="budgets-header__action" ui-sref="user.budget">
+          <i class="fa fa-angle-left"></i
+          ><span class="budgets-header__back-label"
+            >{{'BACK_TO_MY_BUDGETS' | translate}}</span
+          >
+        </li>
+
+        <li
+          class="budgets-header__action budgets-header__account"
+          ng-if="userCtrl.email"
+          role="button"
+          tabindex="0"
+          title="{{userCtrl.email}}"
+          aria-label="{{userCtrl.email}}"
+          logout="userCtrl.logout()"
+          position="bottom right"
+          logout-and-remove="userCtrl.logoutAndRemove()"
+          ladda="userCtrl.logoutLoading"
+        >
+          <i class="fa fa-user budgets-header__user-icon" aria-hidden="true"></i
+          ><span class="budgets-header__email">{{userCtrl.email}}</span
+          ><i class="fa fa-caret-down budgets-header__caret"></i>
+        </li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="budgets account-settings">
+    <div ng-if="userCtrl.isFree === true">
+      <div class="budgets__title">{{'MANAGE_ACCOUNT' | translate}}</div>
+
+      <p>{{'ACCOUNT_SIGNIN_REQUIRED' | translate}}</p>
+
+      <p>
+        <button
+          type="button"
+          class="button button--primary"
+          ng-click="userCtrl.signin()"
+        >
+          {{'SIGN_INTO_YOUR_ACCOUNT' | translate}}
+        </button>
+      </p>
+    </div>
+
+    <div ng-if="userCtrl.loadingFailed && !userCtrl.email">
+      <div class="budgets__title">{{'MANAGE_ACCOUNT' | translate}}</div>
+      <p>{{'LOADING_SUBSCRIPTIONS_FAILED_EXPLANATION' | translate}}</p>
+    </div>
+
+    <div ng-if="userCtrl.email">
+      <div
+        class="account-settings__banner account-settings__banner--error"
+        role="alert"
+        ng-if="accountSettingsCtrl.error && !accountSettingsCtrl.loadFailed"
+      >
+        {{accountSettingsCtrl.error | translate}}
+      </div>
+
+      <div
+        class="account-settings__banner account-settings__banner--success"
+        role="status"
+        aria-live="polite"
+        ng-if="accountSettingsCtrl.successMessage"
+      >
+        {{accountSettingsCtrl.successMessage | translate}}
+      </div>
+
+      <div class="budgets__title">{{'ACCOUNT' | translate}}</div>
+
+      <h2>{{'EMAIL' | translate}}</h2>
+      <p
+        translate="CURRENT_EMAIL_IS"
+        translate-values="{email: userCtrl.email}"
+      ></p>
+      <p>
+        <button type="button" class="button" ng-click="userCtrl.changeEmail()">
+          {{'CHANGE_EMAIL' | translate}}
+        </button>
+      </p>
+
+      <div class="budgets__title">{{'PASSKEYS_AND_SECURITY' | translate}}</div>
+
+      <p ng-if="accountSettingsCtrl.loading">
+        {{'LOADING_SECURITY' | translate}}
+      </p>
+
+      <div
+        ng-if="!accountSettingsCtrl.loading && accountSettingsCtrl.loadFailed"
+      >
+        <div
+          class="account-settings__banner account-settings__banner--error"
+          role="alert"
+        >
+          {{accountSettingsCtrl.error | translate}}
+        </div>
+        <p>
+          <button
+            type="button"
+            class="button button--primary"
+            ng-click="accountSettingsCtrl.retryLoad()"
+          >
+            {{'RETRY' | translate}}
+          </button>
+        </p>
+      </div>
+
+      <div
+        ng-if="!accountSettingsCtrl.loading && !accountSettingsCtrl.loadFailed"
+      >
+        <h2>{{'PASSKEYS' | translate}}</h2>
+
+        <p ng-if="accountSettingsCtrl.passkeys.length === 0">
+          {{'NO_PASSKEYS_REGISTERED' | translate}}
+        </p>
+
+        <ul
+          class="account-settings__passkeys"
+          ng-if="accountSettingsCtrl.passkeys.length > 0"
+        >
+          <li
+            class="account-settings__passkey"
+            ng-repeat="passkey in accountSettingsCtrl.passkeys track by passkey.id"
+          >
+            <div
+              class="account-settings__passkey-row"
+              ng-if="accountSettingsCtrl.editingId !== passkey.id"
+            >
+              <div class="account-settings__passkey-info">
+                <div class="account-settings__passkey-name">
+                  <i class="fa fa-key"></i>
+                  <strong>{{passkey.name}}</strong>
+                </div>
+                <div class="account-settings__passkey-meta">
+                  <span
+                    translate="PASSKEY_CREATED"
+                    translate-values="{date: (passkey.createdAt * 1000 | date : 'mediumDate')}"
+                  ></span>
+                  <span ng-if="passkey.lastUsedAt">
+                    &middot;
+                    <span
+                      translate="PASSKEY_LAST_USED"
+                      translate-values="{date: (passkey.lastUsedAt * 1000 | date : 'mediumDate')}"
+                    ></span>
+                  </span>
+                </div>
+              </div>
+
+              <div class="account-settings__passkey-actions">
+                <button
+                  type="button"
+                  class="button"
+                  ng-disabled="accountSettingsCtrl.isBusy()"
+                  ng-click="accountSettingsCtrl.startRename(passkey)"
+                >
+                  {{'RENAME' | translate}}
+                </button>
+                <button
+                  type="button"
+                  class="button"
+                  ladda="accountSettingsCtrl.removingId === passkey.id"
+                  ng-disabled="accountSettingsCtrl.isBusy()"
+                  ng-click="accountSettingsCtrl.removePasskey(passkey)"
+                >
+                  {{'REMOVE' | translate}}
+                </button>
+              </div>
+            </div>
+
+            <form
+              class="account-settings__rename-form"
+              ng-if="accountSettingsCtrl.editingId === passkey.id"
+              ng-submit="accountSettingsCtrl.saveRename(passkey)"
+            >
+              <input
+                type="text"
+                class="account-settings__input"
+                maxlength="64"
+                autofocus
+                aria-label="{{'PASSKEY_NAME_PLACEHOLDER' | translate}}"
+                ng-keydown="accountSettingsCtrl.handleRenameKeydown($event)"
+                ng-model="accountSettingsCtrl.editingName"
+                placeholder="{{'PASSKEY_NAME_PLACEHOLDER' | translate}}"
+                required
+              />
+              <div class="account-settings__actions">
+                <button
+                  type="submit"
+                  class="button button--primary"
+                  ladda="accountSettingsCtrl.savingRename"
+                  ng-disabled="accountSettingsCtrl.isBusy() || !(accountSettingsCtrl.editingName || '').trim()"
+                >
+                  {{'SAVE' | translate}}
+                </button>
+                <button
+                  type="button"
+                  class="button"
+                  ng-disabled="accountSettingsCtrl.isBusy()"
+                  ng-click="accountSettingsCtrl.cancelRename()"
+                >
+                  {{'CANCEL' | translate}}
+                </button>
+              </div>
+            </form>
+          </li>
+        </ul>
+
+        <p ng-if="accountSettingsCtrl.passkeySupported">
+          <button
+            type="button"
+            class="button button--primary"
+            ladda="accountSettingsCtrl.addingPasskey"
+            ng-disabled="accountSettingsCtrl.isBusy()"
+            ng-click="accountSettingsCtrl.addPasskey()"
+          >
+            <i class="fa fa-key"></i> {{'ADD_PASSKEY' | translate}}
+          </button>
+        </p>
+
+        <p ng-if="!accountSettingsCtrl.passkeySupported">
+          {{'PASSKEYS_NOT_SUPPORTED' | translate}}
+        </p>
+
+        <h2>{{'PASSWORD' | translate}}</h2>
+
+        <div
+          class="account-settings__actions"
+          ng-if="accountSettingsCtrl.hasPassword"
+        >
+          <button
+            type="button"
+            class="button"
+            ng-disabled="accountSettingsCtrl.isBusy()"
+            ng-click="accountSettingsCtrl.openPasswordModal()"
+          >
+            {{'CHANGE_PASSWORD' | translate}}
+          </button>
+          <button
+            type="button"
+            class="button"
+            ng-if="accountSettingsCtrl.passkeySupported"
+            ladda="accountSettingsCtrl.removingPassword"
+            ng-disabled="accountSettingsCtrl.isBusy()"
+            ng-click="accountSettingsCtrl.removePassword()"
+          >
+            {{'REMOVE_PASSWORD' | translate}}
+          </button>
+        </div>
+
+        <div ng-if="!accountSettingsCtrl.hasPassword">
+          <p>{{'PASSWORDLESS_ENABLED' | translate}}</p>
+          <p ng-if="accountSettingsCtrl.passkeySupported">
+            <button
+              type="button"
+              class="button"
+              ng-disabled="accountSettingsCtrl.isBusy()"
+              ng-click="accountSettingsCtrl.openPasswordModal()"
+            >
+              {{'ADD_PASSWORD' | translate}}
+            </button>
+          </p>
+          <p
+            class="account-settings__hint"
+            ng-if="!accountSettingsCtrl.passkeySupported"
+          >
+            {{'PASSWORDLESS_UNSUPPORTED_BROWSER_HINT' | translate}}
+          </p>
+        </div>
+      </div>
+
+      <div class="budgets__title">{{'DELETE_ACCOUNT' | translate}}</div>
+
+      <p>{{'DELETE_ACCOUNT_SECTION_DESCRIPTION' | translate}}</p>
+
+      <p>
+        <button
+          type="button"
+          class="button"
+          ladda="userCtrl.deleteAccountLoading"
+          ng-click="userCtrl.deleteAccount()"
+        >
+          {{'DELETE_ACCOUNT' | translate}}
+        </button>
+      </p>
+    </div>
+  </div>
+
+  <div class="budgets-footer">
+    <div class="budgets-footer__container">
+      <div class="budgets-footer__website">
+        <a href="https://financier.io"
+          >&larr; {{'BACK_TO_WEBSITE' | translate}}</a
+        >
+      </div>
+      <a
+        target="_blank"
+        rel="noopener noreferrer"
+        href="https://github.com/financier-io/financier/releases/tag/v{{version.number}}"
+        class="budgets-footer__version"
+        translate="VERSION_INFORMATION"
+        translate-values=":: version"
+      ></a>
+    </div>
+  </div>
+</div>

@@ -1,6 +1,12 @@
 <ul class="dropdown">
   <li
     class="dropdown__item"
+    ng-if="logoutCtrl.manageAccount"
+    ng-click="logoutCtrl.manageAccount({$event: $event})"
+    translate="MANAGE_ACCOUNT"
+  ></li>
+  <li
+    class="dropdown__item"
     ng-click="logoutCtrl.logout({$event: $event})"
     translate="LOGOUT"
   ></li>

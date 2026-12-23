@@ -21,6 +21,7 @@ import verifyEmailHtml from "../views/verifyEmail.html?raw";
 import resetPasswordHtml from "../views/resetPassword.html?raw";
 import changeEmailHtml from "../views/changeEmail.html?raw";
 import signupHtml from "../views/signup.html?raw";
+import accountSettingsHtml from "../views/accountSettings.html?raw";
 import budgetsHtml from "../views/budgets.html?raw";
 import createBudgetHtml from "../views/modal/createBudget.html?raw";
 import importBudgetHtml from "../views/modal/importBudget.html?raw";
@@ -231,6 +232,14 @@ financier.config(
         url: "/signup",
         template: signupHtml,
         controller: "signupCtrl as signupCtrl",
+      })
+      .state("user.account", {
+        url: "/account",
+        template: accountSettingsHtml,
+        controller: "accountSettingsCtrl as accountSettingsCtrl",
+        onExit: (ngDialog) => {
+          ngDialog.closeAll();
+        },
       })
       .state("user.budget", {
         url: "/",

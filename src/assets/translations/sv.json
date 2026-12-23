@@ -368,14 +368,18 @@
   "STEP_UP_PASSWORD_PROMPT": "Ange ditt nuvarande lösenord för att fortsätta.",
   "STEP_UP_EXPIRED": "Din verifiering gick ut. Försök igen för att bekräfta din identitet.",
   "CONTINUE": "Fortsätt",
-  "CONFIRM_REMOVE_PASSKEY": "Ta bort den här passnyckeln?",
   "PASSWORDLESS_UNSUPPORTED_BROWSER_HINT": "Öppna sidan i en webbläsare som stöder passkeys, eller använd kontoåterställning, för att lägga till ett lösenord.",
-  "STEP_UP_READY_CREATE_PASSKEY": "Klar. Klicka nedan för att slutföra skapandet av passnyckeln.",
-  "CREATE_PASSKEY_NOW": "Skapa passnyckel",
+  "STEP_UP_READY_CREATE_PASSKEY": "Identitet bekräftad. Klicka på \"Lägg till passnyckel\" igen för att slutföra skapandet.",
   "CONFIRM_REMOVE_PASSWORD": "Ta bort ditt lösenord? Du loggar in med passnycklar eller återställningsmejl.",
   "PASSKEY_NOT_FOUND": "Den passnyckeln hade redan tagits bort. Din lista har uppdaterats.",
   "RECOVERY_PASSWORD_TITLE": "Välj ett nytt lösenord",
   "RECOVERY_PASSKEY_TITLE": "Lägg till en ny passnyckel",
   "RECOVERY_PASSKEY_FOOTNOTE": "Tar bort eventuellt tidigare lösenord och loggar ut andra enheter.",
-  "SIGNUP_WITH_PASSKEY": "Registrera dig med passnyckel"
+  "SIGNUP_WITH_PASSKEY": "Registrera dig med passnyckel",
+  "CONFIRM_YOUR_PASSWORD": "Bekräfta ditt lösenord",
+  "REMOVE_PASSKEY_TITLE": "Ta bort passkey",
+  "REMOVE_PASSKEY_CONFIRM_MESSAGE": "Är du säker på att du vill ta bort \"{{name}}\"?",
+  "REMOVE_PASSWORD_TITLE": "Ta bort lösenord",
+  "ACCOUNT_SIGNIN_REQUIRED": "Logga in på ditt konto för att hantera e-post, passkeys och lösenord.",
+  "DELETE_ACCOUNT_SECTION_DESCRIPTION": "Radera ditt konto permanent, avsluta din prenumeration och ta bort synkroniserad data från våra servrar."
 }

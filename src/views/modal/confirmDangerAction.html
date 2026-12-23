@@ -1,0 +1,12 @@
+<h2>{{titleKey | translate}}</h2>
+
+<p translate="{{messageKey}}" translate-values="messageValues"></p>
+
+<footer>
+  <button type="button" class="danger" ng-click="confirm()">
+    {{confirmKey | translate}}
+  </button>
+  <button type="button" ng-click="closeThisDialog()">
+    {{'CANCEL' | translate}}
+  </button>
+</footer>

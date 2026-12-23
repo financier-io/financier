@@ -120,7 +120,7 @@ function makeRequestOptions(allowCredentials = []) {
   };
 }
 
-test("first-class Level 2 passkey signup, verification enrollment, discoverable sign-in, security modal, and recovery work in real Chromium WebAuthn under strict CSP", async ({
+test("first-class Level 2 passkey signup, verification, discoverable sign-in, dedicated account page, dropdowns, stable spinners, and recovery work in real Chromium WebAuthn under strict CSP", async ({
   page,
 }) => {
   const diagnostics = await attachDiagnostics(page);
@@ -234,7 +234,7 @@ test("first-class Level 2 passkey signup, verification enrollment, discoverable 
   await expect.poll(() => passkeys.length).toBe(1);
   await expect(page.locator(".signup__footer-success")).toBeVisible();
 
-  // 2. 1-click email verification activates the account cleanly (zero extra wizard step!)
+  // 2. 1-click email verification activates the account cleanly
   await page.route("**/manage/users/verify", (route) => {
     expect(route.request().postDataJSON().token).toBe("verify-token-123");
     return route.fulfill({
@@ -247,7 +247,7 @@ test("first-class Level 2 passkey signup, verification enrollment, discoverable 
   await page.goto(`${baseUrl}/user/verify?token=verify-token-123`);
   await expect(page.locator(".verify-email__text")).toContainText("Verified!");
 
-  // 3. Sign in with discoverable passkey via Conditional UI -> open Passkeys & security modal
+  // 3. Sign in with discoverable passkey via Conditional UI -> open Manage account from header dropdown
   let authVerifyCount = 0;
   await page.route("**/manage/users/passkeys/authenticate/options", (route) =>
     route.fulfill({
@@ -296,8 +296,23 @@ test("first-class Level 2 passkey signup, verification enrollment, discoverable 
       }),
     }),
   );
-  await page.route("**/manage/users/account/step-up", (route) => {
+  let stepUpGate = null;
+  await page.route("**/manage/users/account/step-up", async (route) => {
     const body = route.request().postDataJSON();
+    if (stepUpGate) {
+      await stepUpGate;
+    }
+    if (body.currentPassword) {
+      return route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({
+          stepUpToken: "e2e-pwd-step-up-token",
+          method: "password",
+          expiresIn: 300,
+        }),
+      });
+    }
     expect(body.reauth.response.response.signature).toBeTruthy();
     return route.fulfill({
       status: 200,
@@ -330,42 +345,138 @@ test("first-class Level 2 passkey signup, verification enrollment, discoverable 
   await page.locator(".verify-email__button").click();
   await expect.poll(() => authVerifyCount).toBe(1);
   await expect(page.locator(".ngdialog")).toHaveCount(0);
-  await expect(
-    page.getByRole("button", { name: /Passkeys & security/i }),
-  ).toBeVisible();
 
-  await page.getByRole("button", { name: /Passkeys & security/i }).click();
-  await expect(page.locator(".security-modal__item-title")).toContainText(
+  // Header shows user email dropdown; clicking Manage account navigates to /account
+  await expect(page.locator(".budgets-header__account")).toContainText(email);
+  await page.locator(".budgets-header__account").click();
+  await page.locator(".dropdown__item", { hasText: "Manage account" }).click();
+  await expect(page).toHaveURL(/\/account$/);
+
+  await expect(page.locator(".account-settings__passkey-name")).toContainText(
     "Chromium Virtual Key",
   );
   await expect(page.getByText("No password set.")).toBeVisible();
+
   // Clicking Remove on the last passkey while passwordless shows a clear alert instead of disabling.
-  await page.locator(".security-modal__link-button--danger").click();
-  await expect(page.locator('.security-modal [role="alert"]')).toContainText(
+  await page
+    .locator(".account-settings__passkey-actions")
+    .getByRole("button", { name: "Remove" })
+    .click();
+  await expect(page.locator('.account-settings [role="alert"]')).toContainText(
     "Add another passkey or a password before removing your last one.",
   );
 
-  // Add a password via real WebAuthn passkey reauth, then remove it again via reauth
+  // Add a password via native top-level modal + real WebAuthn passkey reauth
   await page.getByRole("button", { name: "Add a password" }).click();
-  await page.locator('input[name="newPassword"]').fill("backup-secret-123");
+  await expect(page.locator(".ngdialog")).toHaveCount(1);
   await page
-    .locator('.security-modal__password-form button[type="submit"]')
-    .click();
-  await expect(page.locator(".message--success")).toContainText(
-    "Password updated.",
-  );
+    .locator('.ngdialog input[name="newPassword"]')
+    .fill("backup-secret-123");
+  await page.locator('.ngdialog button[type="submit"]').click();
+  await expect(page.locator(".ngdialog")).toHaveCount(0);
+  await expect(
+    page.locator(".account-settings__banner--success"),
+  ).toContainText("Password updated.");
 
+  // Remove password via native red-bordered danger confirmation modal + real WebAuthn reauth
   await page.getByRole("button", { name: "Remove password" }).click();
+  await expect(
+    page.locator(".ngdialog.ngdialog-theme-default--danger"),
+  ).toHaveCount(1);
   await page
-    .locator(".security-modal__confirm-remove")
-    .getByRole("button", { name: "Remove password" })
+    .locator(".ngdialog footer button.danger", { hasText: "Remove password" })
     .click();
-  await expect(page.locator(".message--success")).toContainText(
-    "Password removed.",
-  );
-  await page.getByRole("button", { name: "Close" }).click();
+  await expect(page.locator(".ngdialog")).toHaveCount(0);
+  await expect(
+    page.locator(".account-settings__banner--success"),
+  ).toContainText("Password removed.");
 
-  // 4. Also test explicit "Use a passkey" button click (no conditional UI).
+  // 4. Verify native password step-up modal AND Ladda spinner stability (no display:none collapse!)
+  hasPassword = true;
+  passkeys.length = 0;
+  let releaseStepUp;
+  stepUpGate = new Promise((resolve) => {
+    releaseStepUp = resolve;
+  });
+  await page.route("**/manage/users/passkeys/register/options", (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({
+        challengeId: "reg-chal-2",
+        options: makeCreationOptions(email, userId),
+      }),
+    }),
+  );
+  await page.route("**/manage/users/passkeys/register/verify", (route) => {
+    const body = route.request().postDataJSON();
+    passkeys.push({
+      id: body.response.id,
+      name: "Work Laptop",
+      deviceType: "multiDevice",
+      backedUp: true,
+      createdAt: Math.floor(Date.now() / 1000),
+    });
+    return route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({ hasPassword, passkeys }),
+    });
+  });
+
+  await page.reload();
+  await expect(page.locator(".loader")).toHaveClass(/loader--loaded/);
+  await expect(page.getByText("No passkeys yet.")).toBeVisible();
+
+  await page.getByRole("button", { name: /Add passkey/i }).click();
+  // Single clean top-level modal (no modal inside modal!)
+  await expect(page.locator(".ngdialog")).toHaveCount(1);
+  await expect(page.locator(".ngdialog h2")).toContainText(
+    "Confirm your password",
+  );
+  await page
+    .locator('.ngdialog input[name="currentPassword"]')
+    .fill("backup-secret-123");
+
+  const continueBtn = page.locator('.ngdialog button[type="submit"]');
+  const beforeBox = await continueBtn.boundingBox();
+  await continueBtn.click();
+  await expect(continueBtn.locator(".ladda-lw__loading--up")).toBeVisible();
+  // Wait past 200ms (where broken angular-ladda-lw keyframes used to apply display:none!)
+  await page.waitForTimeout(260);
+  const duringBox = await continueBtn.boundingBox();
+  expect(Math.abs(duringBox.height - beforeBox.height)).toBeLessThan(1.5);
+  expect(Math.abs(duringBox.width - beforeBox.width)).toBeLessThan(1.5);
+  releaseStepUp();
+  stepUpGate = null;
+
+  await expect(page.locator(".ngdialog")).toHaveCount(0);
+  await expect(
+    page.locator(".account-settings__banner--success"),
+  ).toContainText("Passkey added.");
+  await expect(page.locator(".account-settings__passkey-name")).toContainText(
+    "Work Laptop",
+  );
+
+  // 5. Verify Manage account is also accessible from the sidebar dropdown inside a budget!
+  await page
+    .locator(".budgets-header__action", { hasText: /Back to my budgets/i })
+    .click();
+  await expect(page).toHaveURL(/\/$/);
+  await page.locator(".budgets__budget-new-icon").click();
+  await page.locator('.ngdialog input[name="name"]').fill("Dropdown Test");
+  await page.locator(".ngdialog button.primary").click();
+  await expect(page).toHaveURL(/\/budget$/);
+  await expect(
+    page.locator(".app-view__sidebar-footer--logged-in"),
+  ).toBeVisible();
+
+  await page.locator(".app-view__sidebar-footer--logged-in").click();
+  await page.locator(".dropdown__item", { hasText: "Manage account" }).click();
+  await expect(page).toHaveURL(/\/account$/);
+  await expect(page.locator(".drop-open")).toHaveCount(0);
+
+  // 6. Also test explicit "Use a passkey" button click (no conditional UI).
   signedIn = false;
   await page.addInitScript(() => {
     if (window.PublicKeyCredential) {
@@ -380,11 +491,9 @@ test("first-class Level 2 passkey signup, verification enrollment, discoverable 
 
   await expect.poll(() => authVerifyCount).toBe(2);
   await expect(page.locator(".ngdialog")).toHaveCount(0);
-  await expect(
-    page.getByRole("button", { name: /Passkeys & security/i }),
-  ).toBeVisible();
+  await expect(page.locator(".budgets-header__account")).toContainText(email);
 
-  // 5. Account recovery flow adds a brand-new passkey via real WebAuthn & auto-signs in
+  // 7. Account recovery flow adds a brand-new passkey via real WebAuthn & auto-signs in
   await page.route("**/manage/users/forgot/passkey/options", (route) =>
     route.fulfill({
       status: 200,
