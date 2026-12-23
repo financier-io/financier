@@ -124,6 +124,7 @@ export function createApp({
         imgSrc: ["'self'", "https://www.gravatar.com"],
         objectSrc: ["'none'"],
         baseUri: ["'self'"],
+        frameAncestors: ["'none'"],
         frameSrc: ["https://js.stripe.com"],
       },
       reportOnly: false,

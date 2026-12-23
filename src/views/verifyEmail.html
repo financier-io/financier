@@ -1,5 +1,5 @@
 <div class="verify-email" disable-ng-animate>
-  <div>
+  <div class="verify-email__inner">
     <div
       class="verify-email__text verify-email__text--loading"
       ng-if="verifyEmailCtrl.loading"
@@ -7,24 +7,162 @@
       {{'VERIFYING_YOUR_ACCOUNT' | translate}}
     </div>
 
+    <div ng-if="verifyEmailCtrl.needsPasskeySetup">
+      <div class="verify-email__text">
+        {{'VERIFY_PASSKEY_TITLE' | translate}}
+      </div>
+      <div
+        class="verify-email__subtext"
+        ng-if="!verifyEmailCtrl.showPasswordFallback"
+      >
+        {{'VERIFY_PASSKEY_SUBTEXT' | translate}}
+      </div>
+      <div
+        class="verify-email__subtext"
+        ng-if="verifyEmailCtrl.showPasswordFallback"
+      >
+        {{'VERIFY_PASSWORD_FALLBACK_SUBTEXT' | translate}}
+      </div>
+
+      <div
+        class="verify-email__error"
+        role="alert"
+        ng-if="verifyEmailCtrl.passkeyError"
+      >
+        {{verifyEmailCtrl.passkeyError | translate}}
+      </div>
+
+      <div
+        ng-if="verifyEmailCtrl.passkeySupported && !verifyEmailCtrl.showPasswordFallback"
+      >
+        <button
+          type="button"
+          class="verify-email__button"
+          ng-click="verifyEmailCtrl.createPasskey()"
+          ng-disabled="verifyEmailCtrl.isBusy()"
+          ladda="verifyEmailCtrl.passkeyLoading"
+        >
+          <i class="fa fa-key"></i> {{'CREATE_PASSKEY' | translate}}
+        </button>
+
+        <div class="verify-email__fallback-toggle">
+          <button
+            type="button"
+            class="verify-email__link-button"
+            ng-disabled="verifyEmailCtrl.isBusy()"
+            ng-click="verifyEmailCtrl.togglePasswordFallback(true)"
+          >
+            {{'USE_PASSWORD_INSTEAD' | translate}}
+          </button>
+        </div>
+      </div>
+
+      <form
+        name="verifyFallbackForm"
+        ng-if="verifyEmailCtrl.showPasswordFallback"
+        ng-submit="verifyEmailCtrl.submitFallbackPassword()"
+      >
+        <input
+          type="email"
+          name="username"
+          autocomplete="username"
+          class="visually-hidden"
+          aria-hidden="true"
+          tabindex="-1"
+          ng-value="verifyEmailCtrl.email"
+          readonly
+        />
+        <label class="verify-email__label">
+          {{'YOUR_PASSWORD' | translate}}<br />
+          <input
+            type="password"
+            name="password"
+            autocomplete="new-password"
+            class="verify-email__input"
+            ng-model="verifyEmailCtrl.fallbackPassword"
+            minlength="6"
+            ng-minlength="6"
+            required
+          />
+          <div
+            ng-messages="verifyFallbackForm.password.$error"
+            ng-if="verifyFallbackForm.password.$touched || verifyFallbackForm.$submitted"
+          >
+            <div ng-message="required" class="verify-email__field-error">
+              {{'FIELD_REQUIRED' | translate}}
+            </div>
+            <div ng-message="minlength" class="verify-email__field-error">
+              {{'PASSWORD_MINIMUM_LENGTH' | translate}}
+            </div>
+          </div>
+        </label>
+        <button
+          type="submit"
+          class="verify-email__button"
+          ng-disabled="verifyFallbackForm.$invalid || verifyEmailCtrl.isBusy()"
+          ladda="verifyEmailCtrl.passwordFallbackLoading"
+        >
+          {{'FINISH_SETUP' | translate}}
+        </button>
+        <div
+          class="verify-email__fallback-toggle"
+          ng-if="verifyEmailCtrl.passkeySupported"
+        >
+          <button
+            type="button"
+            class="verify-email__link-button"
+            ng-disabled="verifyEmailCtrl.isBusy()"
+            ng-click="verifyEmailCtrl.togglePasswordFallback(false)"
+          >
+            {{'CREATE_PASSKEY_INSTEAD' | translate}}
+          </button>
+        </div>
+      </form>
+    </div>
+
     <div class="verify-email__text" ng-if="verifyEmailCtrl.verified">
       {{'VERIFIED_EXCLAMATION' | translate}}
     </div>
-    <div class="verify-email__subtext" ng-if="verifyEmailCtrl.verified">
+    <div
+      class="verify-email__subtext"
+      ng-if="verifyEmailCtrl.verified && !verifyEmailCtrl.signedIn"
+    >
       {{'SIGNUP_SUCCESS_MESSAGE' | translate}}
     </div>
+    <div
+      class="verify-email__subtext"
+      ng-if="verifyEmailCtrl.verified && verifyEmailCtrl.signedIn"
+    >
+      {{'PASSKEY_SIGNUP_COMPLETE_MESSAGE' | translate}}
+    </div>
     <button
-      ng-if="verifyEmailCtrl.verified"
+      ng-if="verifyEmailCtrl.verified && !verifyEmailCtrl.signedIn"
       ng-click="verifyEmailCtrl.login()"
       class="verify-email__button"
     >
       {{'LOGIN_TO_YOUR_ACCOUNT' | translate}}
     </button>
+    <button
+      ng-if="verifyEmailCtrl.verified && verifyEmailCtrl.signedIn"
+      ng-click="verifyEmailCtrl.goBudgets()"
+      class="verify-email__button"
+    >
+      {{'GO_TO_MY_BUDGETS' | translate}}
+    </button>
 
     <div class="verify-email__text" ng-if="verifyEmailCtrl.error">
       {{'PROBLEM_VERIFYING_ACCOUNT' | translate}}
     </div>
-    <div class="verify-email__subtext" ng-if="verifyEmailCtrl.error">
+    <div
+      class="verify-email__subtext"
+      ng-if="verifyEmailCtrl.error === 'TOO_MANY_ATTEMPTS'"
+    >
+      {{'TOO_MANY_ACCOUNT_REQUESTS' | translate}}
+    </div>
+    <div
+      class="verify-email__subtext"
+      ng-if="verifyEmailCtrl.error && verifyEmailCtrl.error !== 'TOO_MANY_ATTEMPTS'"
+    >
       {{'VERIFY_QUESTION_1' | translate}}<br />{{'VERIFY_QUESTION_2' |
       translate}}<br />{{'VERIFY_QUESTION_3' | translate}}
     </div>

@@ -2,11 +2,17 @@ angular
   .module("financier")
   .controller(
     "changeEmailCtrl",
-    function (User, $state, $stateParams, $rootScope) {
+    function (User, Passkey, $state, $stateParams, $rootScope) {
       this.loading = true;
 
       User.confirmChangeEmail($stateParams.token)
-        .then(() => {
+        .then((res) => {
+          if (res && res.signal) {
+            Passkey.syncSignals(res.signal, {
+              updateUserDetails: true,
+              syncCredentials: false,
+            });
+          }
           this.changed = true;
         })
         .catch(() => {

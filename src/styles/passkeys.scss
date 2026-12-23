@@ -1,0 +1,343 @@
+.signin__passkey-section {
+  margin-bottom: 1em;
+}
+
+.signin__passkey-button {
+  display: block;
+  width: 100%;
+  padding: 0.8em 1em;
+  font-size: 0.9rem;
+  background-color: $primary;
+  color: $white;
+  border: 1px solid $primary;
+  text-transform: uppercase;
+  transition: background-color 250ms ease;
+
+  i {
+    margin-right: 0.4em;
+  }
+
+  &:hover {
+    background-color: lighten($primary, 10%);
+  }
+
+  &:active {
+    background-color: darken($primary, 10%);
+  }
+
+  &:disabled {
+    background-color: desaturate($primary, 20%);
+  }
+}
+
+.signin__divider {
+  display: flex;
+  align-items: center;
+  text-align: center;
+  margin: 1em 0;
+  color: $dark-gray;
+  font-size: 0.85em;
+
+  &::before,
+  &::after {
+    content: "";
+    flex: 1;
+    border-bottom: 1px solid #ddd;
+  }
+
+  span {
+    padding: 0 0.75em;
+  }
+}
+
+.signup__mode-tabs {
+  display: flex;
+  margin-bottom: 1em;
+  border: 1px solid $primary;
+}
+
+.signup__mode-tab {
+  flex: 1;
+  padding: 0.5em 0.75em;
+  border: 0;
+  background: $white;
+  color: $primary;
+  font-size: 0.85em;
+  text-align: center;
+
+  i {
+    margin-right: 0.35em;
+  }
+
+  &--active {
+    background: $primary;
+    color: $white;
+  }
+}
+
+.signup__passkey-note {
+  font-size: 0.85em;
+  color: $dark-gray;
+  margin: 0 0 1em;
+}
+
+.verify-email__fallback-toggle,
+.reset-password__divider {
+  margin: 1em 0;
+  font-size: 0.95em;
+  opacity: 0.9;
+}
+
+.verify-email__link-button {
+  background: none;
+  border: 0;
+  color: $white;
+  text-decoration: underline;
+  font-size: 0.95em;
+  padding: 0.25em;
+}
+
+.verify-email__input {
+  background: rgba(255, 255, 255, 0.1);
+  border: 1px solid $white;
+  font-size: 1.2em;
+  color: $white;
+  padding: 0.25em 0.5em;
+  margin-top: 0.4em;
+  max-width: 100%;
+}
+
+.verify-email__field-error {
+  margin-top: 0.3em;
+  font-size: 0.9em;
+  color: #ffe2e2;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.verify-email__button:disabled,
+.reset-password__button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.reset-password__input {
+  max-width: 100%;
+}
+
+// Prevent core/message.scss heightEnter (1.2em + overflow:hidden) from clipping
+// multi-line alerts and status messages on modals and signup.
+.message--main,
+.security-modal .message,
+.signup .message {
+  height: auto;
+  overflow: visible;
+  animation: none;
+  line-height: 1.4;
+}
+
+.security-modal .message--main {
+  margin-bottom: 0.75em;
+}
+
+.security-modal__step-up {
+  border: 1px solid $primary;
+  padding: 0.75em;
+  margin-bottom: 1em;
+  background: rgba($primary, 0.04);
+}
+
+.security-modal__confirm-remove {
+  margin-top: 0.5em;
+  padding-top: 0.5em;
+  border-top: 1px solid #eee;
+}
+
+.verify-email__label {
+  display: block;
+  margin-bottom: 0.75em;
+}
+
+.verify-email__error,
+.reset-password__inline-error {
+  margin: 0.75em auto;
+  padding: 0.5em 0.75em;
+  max-width: 420px;
+  background: rgba(0, 0, 0, 0.2);
+  font-size: 0.95em;
+}
+
+.reset-password__passkey-section {
+  margin-bottom: 1em;
+}
+
+.security-modal {
+  h3 {
+    text-align: left;
+    margin: 0 0 0.35em;
+    font-size: 1.05em;
+    border-bottom: 1px solid #e5e5e5;
+    padding-bottom: 0.25em;
+  }
+}
+
+.security-modal__section {
+  &:not(:last-child) {
+    margin-bottom: 1.25em;
+  }
+}
+
+.security-modal__description {
+  margin: 0 0 0.75em;
+  font-size: 0.85em;
+  color: $dark-gray;
+}
+
+.security-modal__muted {
+  margin: 0.5em 0;
+  font-size: 0.85em;
+  color: $dark-gray;
+}
+
+.security-modal__hint {
+  margin: 0.35em 0 0;
+  font-size: 0.8em;
+  color: $dark-gray;
+}
+
+.security-modal__list {
+  list-style: none;
+  padding: 0;
+  margin: 0 0 0.75em;
+}
+
+.security-modal__item {
+  border: 1px solid #ddd;
+  padding: 0.6em 0.75em;
+  margin-bottom: 0.5em;
+}
+
+.security-modal__item-title {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.4em;
+  font-size: 0.9em;
+
+  strong {
+    overflow-wrap: anywhere;
+  }
+}
+
+.security-modal__badge {
+  font-size: 0.75em;
+  padding: 0.1em 0.45em;
+  background: #eee;
+  color: $dark-gray;
+}
+
+.security-modal__item-meta {
+  font-size: 0.75em;
+  color: $dark-gray;
+  margin-top: 0.2em;
+}
+
+.security-modal__item-actions {
+  margin-top: 0.35em;
+  display: flex;
+  gap: 0.75em;
+}
+
+.security-modal__link-button {
+  background: none;
+  border: 0;
+  padding: 0;
+  font-size: 0.8em;
+  color: $primary;
+  text-decoration: underline;
+
+  &--danger {
+    color: $danger;
+  }
+
+  &:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+    text-decoration: none;
+  }
+}
+
+.security-modal__add-form,
+.security-modal__password-form {
+  margin-top: 0.75em;
+}
+
+.security-modal__action-button {
+  margin-top: 0.5em;
+}
+
+.security-modal__inline-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5em;
+  margin-top: 0.5em;
+}
+
+.security-modal__passwordless-badge {
+  margin: 0 0 0.75em;
+  padding: 0.45em 0.65em;
+  background: rgba($primary, 0.1);
+  color: darken($primary, 10%);
+  font-size: 0.85em;
+
+  i {
+    margin-right: 0.35em;
+  }
+}
+
+.security-modal__method-toggle {
+  margin-bottom: 0.5em;
+}
+
+.modal form .security-modal__radio {
+  display: flex;
+  align-items: center;
+  gap: 0.4em;
+  font-size: 0.85em;
+  margin: 0.25em 0;
+
+  input[type="radio"] {
+    display: inline-block;
+    width: auto;
+    height: auto;
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+}
+
+.ngdialog.ngdialog-theme-default.ngdialog-theme-default--security {
+  padding-top: 48px;
+  padding-bottom: 48px;
+
+  .ngdialog-content {
+    width: 500px;
+    max-width: calc(100vw - 24px);
+  }
+}
+
+@media (max-width: 560px) {
+  .ngdialog.ngdialog-theme-default.ngdialog-theme-default--security {
+    padding: 16px 8px;
+  }
+}
