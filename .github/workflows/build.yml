@@ -9,6 +9,7 @@ on:
   pull_request:
     branches:
       - "main"
+  workflow_dispatch:
 
 env:
   REGISTRY: ghcr.io
@@ -97,3 +98,80 @@ jobs:
           push: ${{ github.event_name != 'pull_request' }}
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
+
+  deploy-staging:
+    runs-on: ubuntu-latest
+    needs: build-and-push-image
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    permissions: {}
+    concurrency:
+      group: financier-staging-deploy
+      cancel-in-progress: false
+    steps:
+      - name: Install WireGuard
+        run: |
+          if ! command -v wg-quick >/dev/null 2>&1; then
+            sudo apt-get update
+            sudo apt-get install -y --no-install-recommends wireguard-tools
+          fi
+
+      - name: Bring up ephemeral wg-ci tunnel and deploy staging
+        env:
+          WG_PRIV: ${{ secrets.STAGING_WG_PRIVATE_KEY }}
+          WG_PSK: ${{ secrets.STAGING_WG_PRESHARED_KEY }}
+          WG_SERVER_PUB: ${{ secrets.STAGING_WG_SERVER_PUBLIC_KEY }}
+          WG_ENDPOINT: ${{ secrets.STAGING_WG_ENDPOINT }}
+          SSH_KEY: ${{ secrets.STAGING_SSH_PRIVATE_KEY }}
+          SSH_HOST_KEY: ${{ secrets.STAGING_SSH_HOST_KEY }}
+        run: |
+          set -euo pipefail
+          umask 077
+          mkdir -p /tmp/staging-deploy
+
+          cat > /tmp/staging-deploy/wg-ci.conf <<EOF
+          [Interface]
+          Address = 10.99.0.3/32
+          PrivateKey = ${WG_PRIV}
+
+          [Peer]
+          PublicKey = ${WG_SERVER_PUB}
+          PresharedKey = ${WG_PSK}
+          Endpoint = ${WG_ENDPOINT}
+          AllowedIPs = 10.99.0.1/32
+          PersistentKeepalive = 15
+          EOF
+
+          printf '%s\n' "${SSH_KEY}" > /tmp/staging-deploy/id_ed25519
+          printf '%s\n' "${SSH_HOST_KEY}" > /tmp/staging-deploy/known_hosts
+          chmod 600 /tmp/staging-deploy/wg-ci.conf /tmp/staging-deploy/id_ed25519 /tmp/staging-deploy/known_hosts
+
+          sudo wg-quick up /tmp/staging-deploy/wg-ci.conf
+          ssh \
+            -i /tmp/staging-deploy/id_ed25519 \
+            -o IdentitiesOnly=yes \
+            -o StrictHostKeyChecking=yes \
+            -o UserKnownHostsFile=/tmp/staging-deploy/known_hosts \
+            -o BatchMode=yes \
+            -o ConnectTimeout=15 \
+            deploy-financier@10.99.0.1 deploy
+
+      - name: Tear down wg-ci and wipe secrets
+        if: always()
+        run: |
+          if [[ -f /tmp/staging-deploy/wg-ci.conf ]]; then
+            sudo wg-quick down /tmp/staging-deploy/wg-ci.conf || true
+          fi
+          rm -rf /tmp/staging-deploy
+
+      - name: Verify staging health
+        run: |
+          set -euo pipefail
+          for i in $(seq 1 10); do
+            if curl -fsS -o /dev/null https://staging.financier.io/ping && curl -fsSI https://staging.financier.io/ >/dev/null; then
+              echo "staging.financier.io is healthy"
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "staging.financier.io health check failed" >&2
+          exit 1
