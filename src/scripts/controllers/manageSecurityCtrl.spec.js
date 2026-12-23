@@ -153,7 +153,6 @@ describe("manageSecurityCtrl", () => {
   it("requires two-step confirmation before removing password, blocks deleting last passkey, and requires passkey step-up to re-add password", () => {
     const ctrl = mount();
     expect(ctrl.hasPassword).toBe(true);
-    expect(ctrl.canRemovePasskey()).toBe(true);
 
     // Two-step confirmation before removing password.
     ctrl.requestRemovePassword();
@@ -170,8 +169,10 @@ describe("manageSecurityCtrl", () => {
     expect(ctrl.confirmRemovePassword).toBe(false);
     expect(ctrl.successMessage).toBe("PASSWORD_REMOVED");
 
-    // Lockout prevention: last passkey cannot be removed while passwordless.
-    expect(ctrl.canRemovePasskey()).toBe(false);
+    // Lockout prevention: clicking Remove on last passkey while passwordless shows alert instead of disabling.
+    scope.$apply(() => ctrl.requestRemovePasskey(ctrl.passkeys[0]));
+    expect(ctrl.confirmRemoveId).toBeNull();
+    expect(ctrl.error).toBe("PASSKEY_CANNOT_REMOVE_LAST");
     scope.$apply(() => ctrl.removePasskey(ctrl.passkeys[0]));
     expect(Passkey.remove).not.toHaveBeenCalled();
 
@@ -185,10 +186,9 @@ describe("manageSecurityCtrl", () => {
       stepUpToken: "stepup-pk-1",
     });
     expect(ctrl.hasPassword).toBe(true);
-    expect(ctrl.canRemovePasskey()).toBe(true);
   });
 
-  it("prompts for current password step-up for password-only accounts and defers register to a fresh click gesture (Safari/WebKit safety)", () => {
+  it("prompts for current password step-up for password-only accounts and runs register immediately (with Safari NotAllowedError fallback)", () => {
     Passkey.getSecurity.mockReturnValueOnce(
       $q.when({ hasPassword: true, passkeys: [] }),
     );
@@ -196,44 +196,54 @@ describe("manageSecurityCtrl", () => {
 
     scope.$apply(() => ctrl.addPasskey());
     expect(ctrl.showStepUpPrompt).toBe(true);
-    expect(ctrl.stepUpAllowPasskey).toBe(false);
     expect(Passkey.register).not.toHaveBeenCalled();
 
+    // Simulate Safari/WebKit expiring user activation on register right after password step-up.
+    Passkey.register.mockReturnValueOnce(
+      $q.reject(
+        Object.assign(new Error("gesture expired"), {
+          name: "NotAllowedError",
+        }),
+      ),
+    );
     ctrl.stepUpPassword = "my-current-password";
     scope.$apply(() => ctrl.submitStepUpPassword());
     expect(Passkey.stepUpWithPassword).toHaveBeenCalledWith(
       "my-current-password",
     );
-    // Deferred to a direct user click so navigator.credentials.create() keeps user activation.
     expect(ctrl.showStepUpPrompt).toBe(false);
     expect(ctrl.readyToCreatePasskey).toBe(true);
-    expect(Passkey.register).not.toHaveBeenCalled();
 
     // Clicking "Create passkey" uses the cached step-up token directly.
     scope.$apply(() => ctrl.addPasskey());
-    expect(Passkey.register).toHaveBeenCalledWith({
-      name: "",
+    expect(Passkey.register).toHaveBeenLastCalledWith({
       stepUpToken: "stepup-pwd-1",
     });
     expect(ctrl.readyToCreatePasskey).toBe(false);
     expect(ctrl.successMessage).toBe("PASSKEY_ADDED");
   });
 
-  it("lets hybrid accounts with an unavailable passkey fall back to current password step-up and resets passwordMethod on removing last passkey", () => {
+  it("lets hybrid accounts cancel an unavailable passkey prompt and smoothly fall back to current password step-up", () => {
     const ctrl = mount();
 
-    // Hybrid account clicking Remove passkey sees both passkey and password step-up options.
+    // Open password form (defaults to passkey method while passkey exists).
     ctrl.openPasswordForm();
     expect(ctrl.passwordMethod).toBe("passkey");
 
+    // Clicking Remove tries passkey step-up directly (no extra interstitial);
+    // canceling because the passkey is unavailable smoothly reveals password fallback.
+    Passkey.stepUpWithPasskey.mockReturnValueOnce(
+      $q.reject(
+        Object.assign(new Error("canceled"), { name: "NotAllowedError" }),
+      ),
+    );
     ctrl.requestRemovePasskey(ctrl.passkeys[0]);
     expect(ctrl.confirmRemoveId).toBe("cred-1");
     scope.$apply(() => ctrl.removePasskey(ctrl.passkeys[0]));
     expect(ctrl.showStepUpPrompt).toBe(true);
-    expect(ctrl.stepUpAllowPasskey).toBe(true);
     expect(Passkey.remove).not.toHaveBeenCalled();
 
-    // User without their passkey handy verifies with current password instead!
+    // Verify with current password instead.
     ctrl.stepUpPassword = "my-current-password";
     scope.$apply(() => ctrl.submitStepUpPassword());
     expect(Passkey.stepUpWithPassword).toHaveBeenCalledWith(
@@ -247,15 +257,8 @@ describe("manageSecurityCtrl", () => {
     expect(ctrl.passwordMethod).toBe("current");
   });
 
-  it("handles InvalidStateError on passkey creation and guards non-WebAuthn passwordless removal", () => {
+  it("adds a 2nd passkey in one flow without extra prompts, maps InvalidStateError, and guards non-WebAuthn passwordless removal", () => {
     const ctrl = mount();
-
-    // Step up with passkey via inline prompt, then click Create passkey and hit InvalidStateError.
-    scope.$apply(() => ctrl.addPasskey());
-    expect(ctrl.showStepUpPrompt).toBe(true);
-    expect(ctrl.stepUpAllowPasskey).toBe(true);
-    scope.$apply(() => ctrl.submitStepUpPasskey());
-    expect(ctrl.readyToCreatePasskey).toBe(true);
 
     Passkey.register.mockReturnValueOnce(
       $q.reject(
@@ -265,6 +268,8 @@ describe("manageSecurityCtrl", () => {
       ),
     );
     scope.$apply(() => ctrl.addPasskey());
+    expect(Passkey.stepUpWithPasskey).toHaveBeenCalledTimes(1);
+    expect(Passkey.register).toHaveBeenCalledTimes(1);
     expect(ctrl.error).toBe("PASSKEY_ALREADY_REGISTERED");
 
     // Non-WebAuthn browser with passwordless account + 2 passkeys cannot remove passkey.
@@ -291,6 +296,18 @@ describe("manageSecurityCtrl", () => {
       }),
     );
     const ctrlNoWebAuthn = mount();
-    expect(ctrlNoWebAuthn.canRemovePasskey()).toBe(false);
+    scope.$apply(() =>
+      ctrlNoWebAuthn.requestRemovePasskey(ctrlNoWebAuthn.passkeys[0]),
+    );
+    expect(ctrlNoWebAuthn.error).toBe("PASSKEYS_NOT_SUPPORTED");
+
+    // Clicking Remove password when no passkey exists shows an alert instead of disabling.
+    Passkey.getSecurity.mockReturnValueOnce(
+      $q.when({ hasPassword: true, passkeys: [] }),
+    );
+    const ctrlPwdOnly = mount();
+    scope.$apply(() => ctrlPwdOnly.requestRemovePassword());
+    expect(ctrlPwdOnly.confirmRemovePassword).toBe(false);
+    expect(ctrlPwdOnly.error).toBe("PASSKEY_REQUIRED_TO_REMOVE_PASSWORD");
   });
 });

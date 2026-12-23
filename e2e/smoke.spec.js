@@ -201,9 +201,6 @@ test("solves Altcha signup Web Worker challenge under strict CSP on /signup", as
   await page.goto(`${baseUrl}/signup`);
   await expect(page.locator(".loader")).toHaveClass(/loader--loaded/);
 
-  // Passkey signup is first-class default; switch to password mode to test password signup too.
-  await page.locator('button.signup__mode-tab[data-mode="password"]').click();
-
   await page
     .locator('form[name="signupCtrl.form"] input[name="email"]')
     .fill("test@example.com");

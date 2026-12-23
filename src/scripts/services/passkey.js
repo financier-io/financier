@@ -6,6 +6,7 @@ import {
   startAuthentication,
   startRegistration,
 } from "@simplewebauthn/browser";
+import { requestSignupProof } from "./signupChallenge.js";
 
 const SIGNAL_TIMEOUT_MS = 2000;
 
@@ -27,7 +28,7 @@ function syncSignals(
   signal,
   { updateUserDetails = false, syncCredentials = true } = {},
 ) {
-  if (!signal || !signal.rpId || !signal.userId) return;
+  if (!signal?.rpId || !signal?.userId) return;
 
   if (
     syncCredentials &&
@@ -60,52 +61,21 @@ function syncSignals(
 }
 
 function createAbortedError() {
-  const err = new Error("WebAuthn ceremony aborted");
-  err.name = "AbortError";
-  err.code = "ERROR_CEREMONY_ABORTED";
-  return err;
+  return Object.assign(new Error("WebAuthn ceremony aborted"), {
+    name: "AbortError",
+    code: "ERROR_CEREMONY_ABORTED",
+  });
+}
+
+function stepUpHeaders(stepUpToken) {
+  return stepUpToken ? { "X-Step-Up-Token": stepUpToken } : {};
 }
 
 angular.module("financier").factory("Passkey", ($http, $q) => {
-  // Monotonic ceremony counter + XHR cancellation deferred prevents late
-  // /options responses (especially Conditional UI) from aborting active OS
-  // prompts or executing mutations after modal close.
+  // Monotonic counter + $http cancel deferred ensure stale /options responses
+  // (e.g. Conditional UI) can never abort an active prompt or run after close.
   let activeCeremonyId = 0;
   let activeOptionsCancel = null;
-
-  function beginCeremony() {
-    cancelPending();
-    activeCeremonyId += 1;
-    const cancelDefer = $q.defer();
-    activeOptionsCancel = cancelDefer;
-    return { ceremonyId: activeCeremonyId, cancelPromise: cancelDefer.promise };
-  }
-
-  function isCurrentCeremony(ceremonyId) {
-    return ceremonyId === activeCeremonyId;
-  }
-
-  function isSupported() {
-    try {
-      return browserSupportsWebAuthn();
-    } catch {
-      return false;
-    }
-  }
-
-  function isAutofillSupported() {
-    if (!isSupported()) {
-      return $q.when(false);
-    }
-    try {
-      return $q
-        .when(browserSupportsWebAuthnAutofill())
-        .then(Boolean)
-        .catch(() => false);
-    } catch {
-      return $q.when(false);
-    }
-  }
 
   function cancelPending() {
     activeCeremonyId += 1;
@@ -117,140 +87,140 @@ angular.module("financier").factory("Passkey", ($http, $q) => {
     try {
       WebAuthnAbortService.cancelCeremony();
     } catch {
-      // Ignore abort errors when no ceremony is active.
+      // No active ceremony to abort.
+    }
+  }
+
+  function isSupported() {
+    try {
+      return browserSupportsWebAuthn();
+    } catch {
+      return false;
+    }
+  }
+
+  function isAutofillSupported() {
+    if (!isSupported()) return $q.when(false);
+    try {
+      return $q
+        .when(browserSupportsWebAuthnAutofill())
+        .then(Boolean)
+        .catch(() => false);
+    } catch {
+      return $q.when(false);
     }
   }
 
   function isUserCanceledError(err) {
-    if (!err) return false;
-    return (
-      err.name === "AbortError" ||
-      err.name === "NotAllowedError" ||
-      err.code === "ERROR_CEREMONY_ABORTED" ||
-      err.xhrStatus === "abort"
+    return Boolean(
+      err &&
+      (err.name === "AbortError" ||
+        err.name === "NotAllowedError" ||
+        err.code === "ERROR_CEREMONY_ABORTED" ||
+        err.xhrStatus === "abort"),
     );
   }
 
   function isAlreadyRegisteredError(err) {
-    if (!err) return false;
-    return (
-      err.name === "InvalidStateError" ||
-      err.code === "ERROR_AUTHENTICATOR_PREVIOUSLY_REGISTERED" ||
-      err.data?.errorMessage === "passkeyAlreadyRegistered"
+    return Boolean(
+      err &&
+      (err.name === "InvalidStateError" ||
+        err.code === "ERROR_AUTHENTICATOR_PREVIOUSLY_REGISTERED" ||
+        err.data?.errorMessage === "passkeyAlreadyRegistered"),
     );
   }
 
   function isUnsupportedAuthenticatorError(err) {
-    if (!err) return false;
-    return (
-      err.name === "ConstraintError" ||
-      err.code ===
-        "ERROR_AUTHENTICATOR_MISSING_DISCOVERABLE_CREDENTIAL_SUPPORT" ||
-      err.code === "ERROR_AUTHENTICATOR_MISSING_USER_VERIFICATION_SUPPORT"
+    return Boolean(
+      err &&
+      (err.name === "ConstraintError" ||
+        err.code ===
+          "ERROR_AUTHENTICATOR_MISSING_DISCOVERABLE_CREDENTIAL_SUPPORT" ||
+        err.code === "ERROR_AUTHENTICATOR_MISSING_USER_VERIFICATION_SUPPORT"),
     );
   }
 
-  function stepUpHeaders(stepUpToken) {
-    return stepUpToken ? { "X-Step-Up-Token": stepUpToken } : {};
+  function maybeSync(data, opts) {
+    if (data?.signal && opts) {
+      syncSignals(data.signal, opts);
+    }
+    return data;
   }
 
-  function signIn({ useBrowserAutofill = false, onVerifying } = {}) {
-    const { ceremonyId, cancelPromise } = beginCeremony();
+  // Shared lifecycle for every WebAuthn ceremony: prepare/fetch options
+  // (abortable), invoke browser WebAuthn API, verify, and emit Signal updates.
+  function runCeremony({
+    prepareOptions,
+    optionsUrl,
+    optionsBody = {},
+    headers = {},
+    start,
+    verifyUrl,
+    buildVerifyBody = (challengeId, response) => ({ challengeId, response }),
+    onVerifying,
+    signalOpts,
+  }) {
+    cancelPending();
+    const ceremonyId = ++activeCeremonyId;
+    const cancelDefer = $q.defer();
+    activeOptionsCancel = cancelDefer;
+    const isCurrent = () => ceremonyId === activeCeremonyId;
 
-    return $http
-      .post(
-        "/manage/users/passkeys/authenticate/options",
-        {},
-        { timeout: cancelPromise },
-      )
-      .then(({ data }) => {
-        if (!isCurrentCeremony(ceremonyId)) {
-          return $q.reject(createAbortedError());
-        }
-        return $q
-          .when(
-            startAuthentication({
-              optionsJSON: data.options,
-              useBrowserAutofill,
-              overrideGetOptions: (opts) => {
-                if (!isCurrentCeremony(ceremonyId)) {
-                  throw createAbortedError();
-                }
-                return opts;
-              },
-            }),
-          )
-          .then((response) => {
-            if (!isCurrentCeremony(ceremonyId)) {
-              return $q.reject(createAbortedError());
-            }
-            if (typeof onVerifying === "function") {
-              onVerifying();
-            }
-            return { challengeId: data.challengeId, response };
-          });
+    const bodyPromise = prepareOptions
+      ? $q.when(prepareOptions(cancelDefer.promise))
+      : $q.when(optionsBody);
+
+    return bodyPromise
+      .then((body) => {
+        if (!isCurrent()) return $q.reject(createAbortedError());
+        return $http.post(optionsUrl, body, {
+          headers,
+          timeout: cancelDefer.promise,
+        });
       })
-      .then(({ challengeId, response }) =>
-        $http.post("/manage/users/passkeys/authenticate/verify", {
-          challengeId,
-          response,
-        }),
-      )
       .then(({ data }) => {
-        if (data?.signal) {
-          syncSignals(data.signal, {
-            updateUserDetails: true,
-            syncCredentials: true,
-          });
-        }
-        return data;
+        if (!isCurrent()) return $q.reject(createAbortedError());
+        return $q.when(start(data.options, isCurrent)).then((response) => {
+          if (!isCurrent()) return $q.reject(createAbortedError());
+          if (typeof onVerifying === "function") onVerifying();
+          return { challengeId: data.challengeId, response };
+        });
+      })
+      .then(({ challengeId, response }) => {
+        if (!verifyUrl) return { challengeId, response };
+        return $http
+          .post(verifyUrl, buildVerifyBody(challengeId, response), { headers })
+          .then(({ data }) => maybeSync(data, signalOpts));
       });
   }
 
-  function getSecurity() {
-    return $http.get("/manage/users/account/security").then(({ data }) => {
-      if (data?.signal) {
-        syncSignals(data.signal, {
-          updateUserDetails: true,
-          syncCredentials: true,
-        });
-      }
-      return data;
+  function authenticateOptions(optionsJSON, isCurrent, useBrowserAutofill) {
+    return startAuthentication({
+      optionsJSON,
+      ...(useBrowserAutofill !== undefined ? { useBrowserAutofill } : {}),
+      overrideGetOptions: (opts) => {
+        if (!isCurrent()) throw createAbortedError();
+        return opts;
+      },
+    });
+  }
+
+  function signIn({ useBrowserAutofill = false, onVerifying } = {}) {
+    return runCeremony({
+      optionsUrl: "/manage/users/passkeys/authenticate/options",
+      start: (opts, isCurrent) =>
+        authenticateOptions(opts, isCurrent, useBrowserAutofill),
+      verifyUrl: "/manage/users/passkeys/authenticate/verify",
+      onVerifying,
+      signalOpts: { updateUserDetails: true, syncCredentials: true },
     });
   }
 
   function reauth() {
-    const { ceremonyId, cancelPromise } = beginCeremony();
-
-    return $http
-      .post(
-        "/manage/users/passkeys/reauth/options",
-        {},
-        { timeout: cancelPromise },
-      )
-      .then(({ data }) => {
-        if (!isCurrentCeremony(ceremonyId)) {
-          return $q.reject(createAbortedError());
-        }
-        return $q
-          .when(
-            startAuthentication({
-              optionsJSON: data.options,
-              overrideGetOptions: (opts) => {
-                if (!isCurrentCeremony(ceremonyId)) {
-                  throw createAbortedError();
-                }
-                return opts;
-              },
-            }),
-          )
-          .then((response) => {
-            if (!isCurrentCeremony(ceremonyId)) {
-              return $q.reject(createAbortedError());
-            }
-            return { challengeId: data.challengeId, response };
-          });
-      });
+    return runCeremony({
+      optionsUrl: "/manage/users/passkeys/reauth/options",
+      start: (opts, isCurrent) => authenticateOptions(opts, isCurrent),
+    });
   }
 
   function stepUpWithPasskey() {
@@ -268,50 +238,58 @@ angular.module("financier").factory("Passkey", ($http, $q) => {
   }
 
   function register({ name, stepUpToken } = {}) {
-    const { ceremonyId, cancelPromise } = beginCeremony();
+    return runCeremony({
+      optionsUrl: "/manage/users/passkeys/register/options",
+      headers: stepUpHeaders(stepUpToken),
+      start: (optionsJSON) => startRegistration({ optionsJSON }),
+      verifyUrl: "/manage/users/passkeys/register/verify",
+      buildVerifyBody: (challengeId, response) => ({
+        challengeId,
+        response,
+        ...(name ? { name } : {}),
+      }),
+      signalOpts: { updateUserDetails: true, syncCredentials: true },
+    });
+  }
 
-    return $http
-      .post(
-        "/manage/users/passkeys/register/options",
-        {},
-        {
-          headers: stepUpHeaders(stepUpToken),
-          timeout: cancelPromise,
-        },
-      )
-      .then(({ data }) => {
-        if (!isCurrentCeremony(ceremonyId)) {
-          return $q.reject(createAbortedError());
-        }
-        return $q
-          .when(startRegistration({ optionsJSON: data.options }))
-          .then((response) => {
-            if (!isCurrentCeremony(ceremonyId)) {
-              return $q.reject(createAbortedError());
-            }
-            return { challengeId: data.challengeId, response };
-          });
-      })
-      .then(({ challengeId, response }) =>
-        $http.post(
-          "/manage/users/passkeys/register/verify",
-          {
-            challengeId,
-            response,
-            ...(name ? { name } : {}),
-          },
-          { headers: stepUpHeaders(stepUpToken) },
+  function signUp(email) {
+    const normalized = email.trim().toLowerCase();
+    return runCeremony({
+      prepareOptions: (cancelPromise) =>
+        requestSignupProof($http, normalized, { timeout: cancelPromise }).then(
+          (altcha) => ({
+            email: normalized,
+            ...(altcha ? { altcha } : {}),
+          }),
         ),
-      )
-      .then(({ data }) => {
-        if (data?.signal) {
-          syncSignals(data.signal, {
-            updateUserDetails: true,
-            syncCredentials: true,
-          });
-        }
-        return data;
-      });
+      optionsUrl: "/manage/users/signup/passkey/options",
+      start: (optionsJSON) => startRegistration({ optionsJSON }),
+      verifyUrl: "/manage/users/signup/passkey/complete",
+    });
+  }
+
+  function completeRecoveryPasskey(token, { name } = {}) {
+    return runCeremony({
+      optionsUrl: "/manage/users/forgot/passkey/options",
+      optionsBody: { token },
+      start: (optionsJSON) => startRegistration({ optionsJSON }),
+      verifyUrl: "/manage/users/forgot/passkey/complete",
+      buildVerifyBody: (challengeId, response) => ({
+        token,
+        challengeId,
+        response,
+        ...(name ? { name } : {}),
+      }),
+      signalOpts: { updateUserDetails: true, syncCredentials: true },
+    });
+  }
+
+  function getSecurity() {
+    return $http
+      .get("/manage/users/account/security")
+      .then(({ data }) =>
+        maybeSync(data, { updateUserDetails: true, syncCredentials: true }),
+      );
   }
 
   function rename(id, name) {
@@ -325,21 +303,15 @@ angular.module("financier").factory("Passkey", ($http, $q) => {
       .delete(`/manage/users/passkeys/${encodeURIComponent(id)}`, {
         headers: stepUpHeaders(stepUpToken),
       })
-      .then(({ data }) => {
-        if (data?.signal) {
-          syncSignals(data.signal, {
-            updateUserDetails: false,
-            syncCredentials: true,
-          });
-        }
-        return data;
-      });
+      .then(({ data }) =>
+        maybeSync(data, { updateUserDetails: false, syncCredentials: true }),
+      );
   }
 
   function setPassword({
     newPassword,
     currentPassword,
-    reauth: reauthProof,
+    reauth: proof,
     stepUpToken,
   }) {
     return $http
@@ -348,7 +320,7 @@ angular.module("financier").factory("Passkey", ($http, $q) => {
         {
           newPassword,
           ...(currentPassword !== undefined ? { currentPassword } : {}),
-          ...(reauthProof ? { reauth: reauthProof } : {}),
+          ...(proof ? { reauth: proof } : {}),
         },
         { headers: stepUpHeaders(stepUpToken) },
       )
@@ -361,80 +333,6 @@ angular.module("financier").factory("Passkey", ($http, $q) => {
         headers: stepUpHeaders(stepUpToken),
       })
       .then(({ data }) => data);
-  }
-
-  function completeVerifyPasskey(token, { name } = {}) {
-    const { ceremonyId, cancelPromise } = beginCeremony();
-
-    return $http
-      .post(
-        "/manage/users/verify/passkey/options",
-        { token },
-        { timeout: cancelPromise },
-      )
-      .then(({ data }) => {
-        if (!isCurrentCeremony(ceremonyId)) {
-          return $q.reject(createAbortedError());
-        }
-        return $q
-          .when(startRegistration({ optionsJSON: data.options }))
-          .then((response) => {
-            if (!isCurrentCeremony(ceremonyId)) {
-              return $q.reject(createAbortedError());
-            }
-            return { challengeId: data.challengeId, response };
-          });
-      })
-      .then(({ challengeId, response }) =>
-        $http.post("/manage/users/verify/passkey/complete", {
-          token,
-          challengeId,
-          response,
-          ...(name ? { name } : {}),
-        }),
-      )
-      .then(({ data }) => data);
-  }
-
-  function completeRecoveryPasskey(token, { name } = {}) {
-    const { ceremonyId, cancelPromise } = beginCeremony();
-
-    return $http
-      .post(
-        "/manage/users/forgot/passkey/options",
-        { token },
-        { timeout: cancelPromise },
-      )
-      .then(({ data }) => {
-        if (!isCurrentCeremony(ceremonyId)) {
-          return $q.reject(createAbortedError());
-        }
-        return $q
-          .when(startRegistration({ optionsJSON: data.options }))
-          .then((response) => {
-            if (!isCurrentCeremony(ceremonyId)) {
-              return $q.reject(createAbortedError());
-            }
-            return { challengeId: data.challengeId, response };
-          });
-      })
-      .then(({ challengeId, response }) =>
-        $http.post("/manage/users/forgot/passkey/complete", {
-          token,
-          challengeId,
-          response,
-          ...(name ? { name } : {}),
-        }),
-      )
-      .then(({ data }) => {
-        if (data?.signal) {
-          syncSignals(data.signal, {
-            updateUserDetails: true,
-            syncCredentials: true,
-          });
-        }
-        return data;
-      });
   }
 
   return {
@@ -455,7 +353,7 @@ angular.module("financier").factory("Passkey", ($http, $q) => {
     remove,
     setPassword,
     removePassword,
-    completeVerifyPasskey,
+    signUp,
     completeRecoveryPasskey,
   };
 });

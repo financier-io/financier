@@ -80,26 +80,41 @@ describe("signup form failure recovery", () => {
     expect(element[0].querySelector("form button").disabled).toBe(false);
   });
 
-  it("preserves PASSKEY_SIGNUP_FALLBACK_PASSWORD message after switching to password mode on older backends", () => {
+  it("signs up directly with a passkey using only an email and marks email dirty if clicked empty", () => {
     const pkScope = $rootScope.$new();
+    const signUpDefer = $q.defer();
+    const PasskeyMock = {
+      isSupported: vi.fn(() => true),
+      signUp: vi.fn(() => signUpDefer.promise),
+      cancelPending: vi.fn(),
+      isUserCanceledError: vi.fn(() => false),
+      isAlreadyRegisteredError: vi.fn(() => false),
+      isUnsupportedAuthenticatorError: vi.fn(() => false),
+    };
     const pkCtrl = $controller("signupCtrl", {
       $scope: pkScope,
       User,
-      Passkey: { isSupported: () => true },
+      Passkey: PasskeyMock,
     });
-    pkCtrl.email = "owner@example.com";
+    pkScope.signupCtrl = pkCtrl;
+    const pkEl = $compile(`<div>${template}</div>`)(pkScope);
     pkScope.$digest();
-    expect(pkCtrl.mode).toBe("passkey");
 
-    pkCtrl.submit("owner@example.com");
-    pkScope.$apply(() =>
-      pending[0].reject({
-        status: 422,
-        data: { errorMessage: "invalidPassword" },
-      }),
-    );
-    expect(pkCtrl.mode).toBe("password");
-    expect(pkCtrl.serverError).toBe("PASSKEY_SIGNUP_FALLBACK_PASSWORD");
+    // Clicking "Sign up with a passkey" with no email shows email validation instead of failing silently.
+    pkCtrl.signupWithPasskey();
+    expect(PasskeyMock.signUp).not.toHaveBeenCalled();
+    expect(pkCtrl.form.email.$dirty).toBe(true);
+
+    // Filling only email (no password) creates passkey immediately right on /signup.
+    pkCtrl.email = "passkey@example.com";
+    pkScope.$digest();
+    pkCtrl.signupWithPasskey();
+    expect(PasskeyMock.signUp).toHaveBeenCalledWith("passkey@example.com");
+    pkScope.$apply(() => signUpDefer.resolve({}));
+    expect(pkCtrl.success).toBe(true);
+
     pkScope.$destroy();
+    expect(PasskeyMock.cancelPending).toHaveBeenCalled();
+    pkEl.remove();
   });
 });
