@@ -1,21 +1,5 @@
 <h2>{{'SIGNIN' | translate}}</h2>
 
-<div class="signin__passkey-section" ng-if="signinCtrl.passkeySupported">
-  <button
-    type="button"
-    class="signin__passkey-button"
-    ng-click="signinCtrl.loginWithPasskey(closeThisDialog)"
-    ng-disabled="signinCtrl.passkeyLoading || signinCtrl.loading"
-    ladda="signinCtrl.passkeyLoading"
-  >
-    <i class="fa fa-key"></i> {{'SIGNIN_WITH_PASSKEY' | translate}}
-  </button>
-
-  <div class="signin__divider">
-    <span>{{'OR_SIGNIN_WITH_PASSWORD' | translate}}</span>
-  </div>
-</div>
-
 <form
   name="signinCtrl.form"
   ng-submit="signinCtrl.login(signinCtrl.email, signinCtrl.password, closeThisDialog)"
@@ -101,3 +85,19 @@
     </button>
   </footer>
 </form>
+
+<div class="signin__passkey-section" ng-if="signinCtrl.passkeySupported">
+  <div class="signin__divider">
+    <span>{{'OR_SIGNIN_WITH_PASSWORD' | translate}}</span>
+  </div>
+
+  <button
+    type="button"
+    class="signin__passkey-button"
+    ng-click="signinCtrl.loginWithPasskey(closeThisDialog)"
+    ng-disabled="signinCtrl.passkeyLoading || signinCtrl.loading"
+    ladda="signinCtrl.passkeyLoading"
+  >
+    <i class="fa fa-key"></i> {{'SIGNIN_WITH_PASSKEY' | translate}}
+  </button>
+</div>

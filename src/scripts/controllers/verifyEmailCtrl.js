@@ -20,10 +20,32 @@ angular
         this.showPasswordFallback = !this.passkeySupported;
       };
 
+      const finishSignedInVerification = () => {
+        this.needsPasskeySetup = false;
+        this.verified = true;
+        this.signedIn = true;
+        $rootScope.$broadcast("login");
+      };
+
+      const handleSetupError = (err, fallbackKey) => {
+        if (err?.status === 429) {
+          this.passkeyError = "TOO_MANY_ACCOUNT_REQUESTS";
+        } else if (err?.status === 404) {
+          this.needsPasskeySetup = false;
+          this.error = "GENERAL";
+        } else if (Passkey.isAlreadyRegisteredError(err)) {
+          this.passkeyError = "PASSKEY_ALREADY_REGISTERED";
+        } else if (Passkey.isUnsupportedAuthenticatorError(err)) {
+          this.passkeyError = "PASSKEY_AUTHENTICATOR_UNSUPPORTED";
+        } else {
+          this.passkeyError = fallbackKey;
+        }
+      };
+
       User.verifyEmail($stateParams.token)
         .then((data) => {
           if (destroyed) return;
-          if (data && data.status === "passkey_setup_required") {
+          if (data?.status === "passkey_setup_required") {
             enterPasskeySetup(data);
           } else {
             this.verified = true;
@@ -36,16 +58,12 @@ angular
             err?.data?.status === "passkey_setup_required"
           ) {
             enterPasskeySetup(err.data);
-          } else if (err?.status === 429) {
-            this.error = "TOO_MANY_ATTEMPTS";
           } else {
-            this.error = "GENERAL";
+            this.error = err?.status === 429 ? "TOO_MANY_ATTEMPTS" : "GENERAL";
           }
         })
         .finally(() => {
-          if (!destroyed) {
-            this.loading = false;
-          }
+          if (!destroyed) this.loading = false;
         });
 
       this.isBusy = () =>
@@ -65,33 +83,15 @@ angular
 
         return Passkey.completeVerifyPasskey($stateParams.token)
           .then(() => {
-            if (destroyed) return;
-            this.needsPasskeySetup = false;
-            this.verified = true;
-            this.signedIn = true;
-            $rootScope.$broadcast("login");
+            if (!destroyed) finishSignedInVerification();
           })
           .catch((err) => {
-            if (destroyed || Passkey.isUserCanceledError(err)) {
-              return;
-            }
-            if (err?.status === 429) {
-              this.passkeyError = "TOO_MANY_ACCOUNT_REQUESTS";
-            } else if (err?.status === 404) {
-              this.needsPasskeySetup = false;
-              this.error = "GENERAL";
-            } else if (Passkey.isAlreadyRegisteredError(err)) {
-              this.passkeyError = "PASSKEY_ALREADY_REGISTERED";
-            } else if (Passkey.isUnsupportedAuthenticatorError(err)) {
-              this.passkeyError = "PASSKEY_AUTHENTICATOR_UNSUPPORTED";
-            } else {
-              this.passkeyError = "PASSKEY_SETUP_ERROR";
+            if (!destroyed && !Passkey.isUserCanceledError(err)) {
+              handleSetupError(err, "PASSKEY_SETUP_ERROR");
             }
           })
           .finally(() => {
-            if (!destroyed) {
-              this.passkeyLoading = false;
-            }
+            if (!destroyed) this.passkeyLoading = false;
           });
       };
 
@@ -109,27 +109,13 @@ angular
 
         return User.verifyEmail($stateParams.token, this.fallbackPassword)
           .then(() => {
-            if (destroyed) return;
-            this.needsPasskeySetup = false;
-            this.verified = true;
-            this.signedIn = true;
-            $rootScope.$broadcast("login");
+            if (!destroyed) finishSignedInVerification();
           })
           .catch((err) => {
-            if (destroyed) return;
-            if (err?.status === 429) {
-              this.passkeyError = "TOO_MANY_ACCOUNT_REQUESTS";
-            } else if (err?.status === 404) {
-              this.needsPasskeySetup = false;
-              this.error = "GENERAL";
-            } else {
-              this.passkeyError = "INTERNAL_ERROR";
-            }
+            if (!destroyed) handleSetupError(err, "INTERNAL_ERROR");
           })
           .finally(() => {
-            if (!destroyed) {
-              this.passwordFallbackLoading = false;
-            }
+            if (!destroyed) this.passwordFallbackLoading = false;
           });
       };
 
@@ -139,9 +125,7 @@ angular
         });
       };
 
-      this.goBudgets = () => {
-        $state.go("user.budget");
-      };
+      this.goBudgets = () => $state.go("user.budget");
 
       $scope.$on("$destroy", () => {
         destroyed = true;

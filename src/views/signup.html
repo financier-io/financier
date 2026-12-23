@@ -77,31 +77,6 @@
     <div class="signup__footer-container">
       <h2>{{'SIGNUP' | translate}}</h2>
 
-      <div class="signup__mode-tabs" ng-if="signupCtrl.passkeySupported">
-        <button
-          type="button"
-          class="signup__mode-tab"
-          data-mode="passkey"
-          aria-pressed="{{signupCtrl.mode === 'passkey'}}"
-          ng-disabled="signupCtrl.loading"
-          ng-class="{'signup__mode-tab--active': signupCtrl.mode === 'passkey'}"
-          ng-click="signupCtrl.setMode('passkey')"
-        >
-          <i class="fa fa-key"></i> {{'SIGNUP_WITH_PASSKEY' | translate}}
-        </button>
-        <button
-          type="button"
-          class="signup__mode-tab"
-          data-mode="password"
-          aria-pressed="{{signupCtrl.mode === 'password'}}"
-          ng-disabled="signupCtrl.loading"
-          ng-class="{'signup__mode-tab--active': signupCtrl.mode === 'password'}"
-          ng-click="signupCtrl.setMode('password')"
-        >
-          <i class="fa fa-lock"></i> {{'SIGNUP_WITH_PASSWORD' | translate}}
-        </button>
-      </div>
-
       <form
         name="signupCtrl.form"
         ng-submit="signupCtrl.submit(signupCtrl.email, signupCtrl.password)"
@@ -119,7 +94,7 @@
             />
             <div
               ng-messages="signupCtrl.form.email.$error"
-              ng-if="signupCtrl.form.email.$touched || signupCtrl.form.$submitted || signupCtrl.form.email.$error.duplicate"
+              ng-if="signupCtrl.form.email.$dirty || signupCtrl.form.$submitted || signupCtrl.form.email.$error.duplicate"
             >
               <div ng-message="required" class="message">
                 {{'FIELD_REQUIRED' | translate}}
@@ -179,6 +154,30 @@
           <div ng-if="signupCtrl.serverError" class="message" role="alert">
             {{signupCtrl.serverError | translate}}
           </div>
+        </div>
+
+        <div class="signup__mode-toggle" ng-if="signupCtrl.passkeySupported">
+          <button
+            type="button"
+            class="signup__mode-link"
+            data-mode="passkey"
+            ng-if="signupCtrl.mode === 'password'"
+            ng-disabled="signupCtrl.loading"
+            ng-click="signupCtrl.setMode('passkey')"
+          >
+            <i class="fa fa-key"></i> {{'SIGNUP_WITH_PASSKEY_INSTEAD' |
+            translate}}
+          </button>
+          <button
+            type="button"
+            class="signup__mode-link"
+            data-mode="password"
+            ng-if="signupCtrl.mode === 'passkey'"
+            ng-disabled="signupCtrl.loading"
+            ng-click="signupCtrl.setMode('password')"
+          >
+            {{'USE_PASSWORD_INSTEAD' | translate}}
+          </button>
         </div>
 
         <div

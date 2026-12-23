@@ -201,9 +201,11 @@ test("first-class Level 2 passkey signup, verification enrollment, discoverable 
 
   await page.goto(`${baseUrl}/signup`);
   await expect(page.locator(".loader")).toHaveClass(/loader--loaded/);
+  // Password signup is the calm default; opt into passkey signup with one click.
   await expect(
-    page.locator('button.signup__mode-tab[data-mode="passkey"]'),
-  ).toHaveClass(/signup__mode-tab--active/);
+    page.locator('form[name="signupCtrl.form"] input[name="password"]'),
+  ).toHaveCount(1);
+  await page.locator('button.signup__mode-link[data-mode="passkey"]').click();
   await expect(
     page.locator('form[name="signupCtrl.form"] input[name="password"]'),
   ).toHaveCount(0);
@@ -455,7 +457,7 @@ test("first-class Level 2 passkey signup, verification enrollment, discoverable 
   await expect(page.locator(".reset-password__text")).toContainText(
     "Recover your account",
   );
-  await page.getByRole("button", { name: /Add a new passkey/i }).click();
+  await page.getByRole("button", { name: /Add a passkey/i }).click();
   await expect(page.locator(".reset-password__text")).toContainText(
     "Passkey added!",
   );

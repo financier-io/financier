@@ -1,48 +1,20 @@
 .signin__passkey-section {
-  margin-bottom: 1em;
-}
-
-.signin__passkey-button {
-  display: block;
-  width: 100%;
-  padding: 0.8em 1em;
-  font-size: 0.9rem;
-  background-color: $primary;
-  color: $white;
-  border: 1px solid $primary;
-  text-transform: uppercase;
-  transition: background-color 250ms ease;
-
-  i {
-    margin-right: 0.4em;
-  }
-
-  &:hover {
-    background-color: lighten($primary, 10%);
-  }
-
-  &:active {
-    background-color: darken($primary, 10%);
-  }
-
-  &:disabled {
-    background-color: desaturate($primary, 20%);
-  }
+  margin-top: 1em;
 }
 
 .signin__divider {
   display: flex;
   align-items: center;
   text-align: center;
-  margin: 1em 0;
+  margin: 0 0 0.85em;
   color: $dark-gray;
-  font-size: 0.85em;
+  font-size: 0.8em;
 
   &::before,
   &::after {
     content: "";
     flex: 1;
-    border-bottom: 1px solid #ddd;
+    border-bottom: 1px solid #e2e2e2;
   }
 
   span {
@@ -50,28 +22,58 @@
   }
 }
 
-.signup__mode-tabs {
-  display: flex;
-  margin-bottom: 1em;
+.signin__passkey-button {
+  display: block;
+  width: 100%;
+  padding: 0.65em 1em;
+  font-size: 0.9rem;
+  background-color: $white;
+  color: $primary;
   border: 1px solid $primary;
+  transition: background-color 200ms ease;
+
+  i {
+    margin-right: 0.4em;
+  }
+
+  &:hover {
+    background-color: rgba($primary, 0.08);
+  }
+
+  &:active {
+    background-color: rgba($primary, 0.14);
+  }
+
+  &:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+  }
 }
 
-.signup__mode-tab {
-  flex: 1;
-  padding: 0.5em 0.75em;
+.signup__mode-toggle {
+  text-align: center;
+  margin: 0.75em 0 1em;
+}
+
+.signup__mode-link {
+  background: none;
   border: 0;
-  background: $white;
+  padding: 0.2em 0.4em;
   color: $primary;
   font-size: 0.85em;
-  text-align: center;
+  text-decoration: underline;
 
   i {
     margin-right: 0.35em;
   }
 
-  &--active {
-    background: $primary;
-    color: $white;
+  &:hover {
+    color: darken($primary, 10%);
+  }
+
+  &:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
   }
 }
 
@@ -81,8 +83,7 @@
   margin: 0 0 1em;
 }
 
-.verify-email__fallback-toggle,
-.reset-password__divider {
+.verify-email__fallback-toggle {
   margin: 1em 0;
   font-size: 0.95em;
   opacity: 0.9;
@@ -131,8 +132,75 @@
   cursor: not-allowed;
 }
 
+.reset-password__options {
+  display: flex;
+  gap: 1.25rem;
+  margin-top: 1.5rem;
+  align-items: stretch;
+
+  &--single {
+    justify-content: center;
+
+    .reset-password__card {
+      max-width: 380px;
+    }
+  }
+}
+
+.reset-password__card {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  align-items: center;
+  padding: 1.5rem 1.25rem;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.25);
+
+  .reset-password__button {
+    margin-top: 1rem;
+    font-size: 1.15em;
+    padding: 0.55em 1.25em;
+  }
+}
+
+.reset-password__card-title {
+  font-family: "Lato", serif;
+  font-weight: 400;
+  font-size: 1.25em;
+  margin-bottom: 0.75rem;
+}
+
+.reset-password__card-copy {
+  margin: 0 0 0.5rem;
+  font-size: 0.98em;
+  line-height: 1.45;
+  opacity: 0.95;
+}
+
+.reset-password__card-note {
+  margin: 0.85rem 0 0;
+  font-size: 0.8em;
+  opacity: 0.8;
+}
+
+.reset-password__label-text {
+  display: block;
+  margin-bottom: 0.4rem;
+  font-size: 0.92em;
+  opacity: 0.9;
+}
+
 .reset-password__input {
-  max-width: 100%;
+  width: 100%;
+  max-width: 260px;
+  padding: 0.25em 0.45em;
+}
+
+@media (max-width: 640px) {
+  .reset-password__options {
+    flex-direction: column;
+  }
 }
 
 // Prevent core/message.scss heightEnter (1.2em + overflow:hidden) from clipping
@@ -151,7 +219,7 @@
 }
 
 .security-modal__step-up {
-  border: 1px solid $primary;
+  border: 1px solid #d8e8cf;
   padding: 0.75em;
   margin-bottom: 1em;
   background: rgba($primary, 0.04);
@@ -172,21 +240,18 @@
 .reset-password__inline-error {
   margin: 0.75em auto;
   padding: 0.5em 0.75em;
-  max-width: 420px;
+  max-width: 460px;
   background: rgba(0, 0, 0, 0.2);
   font-size: 0.95em;
-}
-
-.reset-password__passkey-section {
-  margin-bottom: 1em;
 }
 
 .security-modal {
   h3 {
     text-align: left;
-    margin: 0 0 0.35em;
-    font-size: 1.05em;
-    border-bottom: 1px solid #e5e5e5;
+    margin: 0 0 0.55em;
+    font-size: 0.95em;
+    color: $dark-gray;
+    border-bottom: 1px solid #eee;
     padding-bottom: 0.25em;
   }
 }
@@ -198,13 +263,13 @@
 }
 
 .security-modal__description {
-  margin: 0 0 0.75em;
+  margin: 0 0 0.6em;
   font-size: 0.85em;
   color: $dark-gray;
 }
 
 .security-modal__muted {
-  margin: 0.5em 0;
+  margin: 0.4em 0 0.65em;
   font-size: 0.85em;
   color: $dark-gray;
 }
@@ -222,9 +287,17 @@
 }
 
 .security-modal__item {
-  border: 1px solid #ddd;
-  padding: 0.6em 0.75em;
-  margin-bottom: 0.5em;
+  border: 1px solid #e4e4e4;
+  padding: 0.55em 0.75em;
+  margin-bottom: 0.45em;
+}
+
+.security-modal__item-header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.35em 0.75em;
 }
 
 .security-modal__item-title {
@@ -233,6 +306,14 @@
   flex-wrap: wrap;
   gap: 0.4em;
   font-size: 0.9em;
+  min-width: 0;
+}
+
+.security-modal__item-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4em;
+  min-width: 0;
 
   strong {
     overflow-wrap: anywhere;
@@ -242,20 +323,20 @@
 .security-modal__badge {
   font-size: 0.75em;
   padding: 0.1em 0.45em;
-  background: #eee;
+  background: #f0f0f0;
   color: $dark-gray;
 }
 
 .security-modal__item-meta {
   font-size: 0.75em;
   color: $dark-gray;
-  margin-top: 0.2em;
+  margin-top: 0.15em;
 }
 
 .security-modal__item-actions {
-  margin-top: 0.35em;
   display: flex;
-  gap: 0.75em;
+  flex-shrink: 0;
+  gap: 0.65em;
 }
 
 .security-modal__link-button {
@@ -271,38 +352,85 @@
   }
 
   &:disabled {
-    opacity: 0.45;
+    opacity: 0.4;
     cursor: not-allowed;
     text-decoration: none;
   }
 }
 
-.security-modal__add-form,
-.security-modal__password-form {
-  margin-top: 0.75em;
+.security-modal__add-form {
+  margin-top: 0.65em;
 }
 
-.security-modal__action-button {
-  margin-top: 0.5em;
+.security-modal__add-row {
+  display: flex;
+  gap: 0.5em;
+  align-items: stretch;
+
+  input {
+    flex: 1;
+    min-width: 0;
+    padding: 5px 10px;
+    font-size: 0.9rem;
+    height: auto;
+    border: 1px solid #ccc;
+    background: $white;
+
+    &:focus {
+      border-color: $primary;
+      outline: 0;
+    }
+  }
+
+  button {
+    flex-shrink: 0;
+    white-space: nowrap;
+  }
+}
+
+.security-modal__password-form {
+  margin-top: 0.65em;
 }
 
 .security-modal__inline-actions {
   display: flex;
   flex-wrap: wrap;
   gap: 0.5em;
-  margin-top: 0.5em;
+  margin-top: 0.45em;
+}
+
+.security-modal__danger-outline {
+  background: $white;
+  color: $danger;
+  border: 1px solid rgba($danger, 0.55);
+
+  &:hover:not(:disabled) {
+    background: rgba($danger, 0.06);
+    border-color: $danger;
+  }
+
+  &:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+}
+
+.security-modal__passwordless-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.5em;
 }
 
 .security-modal__passwordless-badge {
-  margin: 0 0 0.75em;
-  padding: 0.45em 0.65em;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35em;
+  padding: 0.35em 0.65em;
   background: rgba($primary, 0.1);
   color: darken($primary, 10%);
   font-size: 0.85em;
-
-  i {
-    margin-right: 0.35em;
-  }
 }
 
 .security-modal__method-toggle {
@@ -331,7 +459,7 @@
   padding-bottom: 48px;
 
   .ngdialog-content {
-    width: 500px;
+    width: 480px;
     max-width: calc(100vw - 24px);
   }
 }
@@ -339,5 +467,9 @@
 @media (max-width: 560px) {
   .ngdialog.ngdialog-theme-default.ngdialog-theme-default--security {
     padding: 16px 8px;
+  }
+
+  .security-modal__add-row {
+    flex-direction: column;
   }
 }

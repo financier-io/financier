@@ -2,12 +2,13 @@ angular
   .module("financier")
   .controller("signupCtrl", function ($scope, User, Passkey) {
     this.passkeySupported = Passkey.isSupported();
-    this.mode = this.passkeySupported ? "passkey" : "password";
+    this.mode = "password";
 
     this.setMode = (mode) => {
       if (this.loading) return;
       this.mode = mode;
       this.serverError = null;
+      this.form?.$setUntouched?.();
     };
 
     this.submit = (email, password) => {

@@ -80,7 +80,7 @@ describe("signup form failure recovery", () => {
     expect(element[0].querySelector("form button").disabled).toBe(false);
   });
 
-  it("preserves PASSKEY_SIGNUP_FALLBACK_PASSWORD message after switching to password mode on older backends", () => {
+  it("defaults to password mode and preserves PASSKEY_SIGNUP_FALLBACK_PASSWORD message on older backends", () => {
     const pkScope = $rootScope.$new();
     const pkCtrl = $controller("signupCtrl", {
       $scope: pkScope,
@@ -89,6 +89,9 @@ describe("signup form failure recovery", () => {
     });
     pkCtrl.email = "owner@example.com";
     pkScope.$digest();
+    expect(pkCtrl.mode).toBe("password");
+
+    pkCtrl.setMode("passkey");
     expect(pkCtrl.mode).toBe("passkey");
 
     pkCtrl.submit("owner@example.com");
