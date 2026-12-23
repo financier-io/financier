@@ -139,22 +139,8 @@
         >
           <div class="security-modal__item-header">
             <div class="security-modal__item-title">
-              <span class="security-modal__item-name">
-                <i class="fa fa-key"></i>
-                <strong>{{passkey.name}}</strong>
-              </span>
-              <span
-                class="security-modal__badge"
-                ng-if="passkey.deviceType === 'multiDevice' && passkey.backedUp"
-              >
-                {{'PASSKEY_SYNCED' | translate}}
-              </span>
-              <span
-                class="security-modal__badge"
-                ng-if="!(passkey.deviceType === 'multiDevice' && passkey.backedUp)"
-              >
-                {{'PASSKEY_DEVICE' | translate}}
-              </span>
+              <i class="fa fa-key"></i>
+              <strong>{{passkey.name}}</strong>
             </div>
             <div
               class="security-modal__item-actions"
@@ -171,7 +157,7 @@
               <button
                 type="button"
                 class="security-modal__link-button security-modal__link-button--danger"
-                ng-disabled="!manageSecurityCtrl.canRemovePasskey() || manageSecurityCtrl.isBusy()"
+                ng-disabled="manageSecurityCtrl.isBusy()"
                 ng-click="manageSecurityCtrl.requestRemovePasskey(passkey)"
               >
                 {{'REMOVE' | translate}}
@@ -220,16 +206,6 @@
               </button>
             </div>
           </div>
-
-          <div
-            class="security-modal__hint"
-            ng-if="!manageSecurityCtrl.canRemovePasskey()"
-          >
-            {{(!manageSecurityCtrl.hasPassword &&
-            manageSecurityCtrl.passkeys.length > 1 &&
-            !manageSecurityCtrl.passkeySupported ? 'PASSKEYS_NOT_SUPPORTED' :
-            'PASSKEY_CANNOT_REMOVE_LAST') | translate}}
-          </div>
         </div>
 
         <form
@@ -269,29 +245,16 @@
       </li>
     </ul>
 
-    <form
-      class="security-modal__add-form"
+    <button
+      type="button"
+      class="button button--primary"
       ng-if="manageSecurityCtrl.passkeySupported"
-      ng-submit="manageSecurityCtrl.addPasskey()"
+      ladda="manageSecurityCtrl.addingPasskey"
+      ng-disabled="manageSecurityCtrl.isBusy()"
+      ng-click="manageSecurityCtrl.addPasskey()"
     >
-      <div class="security-modal__add-row">
-        <input
-          type="text"
-          maxlength="64"
-          aria-label="{{'PASSKEY_NAME_OPTIONAL' | translate}}"
-          ng-model="manageSecurityCtrl.newPasskeyName"
-          placeholder="{{'PASSKEY_NAME_PLACEHOLDER' | translate}}"
-        />
-        <button
-          type="submit"
-          class="button button--primary"
-          ladda="manageSecurityCtrl.addingPasskey"
-          ng-disabled="manageSecurityCtrl.isBusy()"
-        >
-          <i class="fa fa-key"></i> {{'ADD_PASSKEY' | translate}}
-        </button>
-      </div>
-    </form>
+      <i class="fa fa-key"></i> {{'ADD_PASSKEY' | translate}}
+    </button>
 
     <p
       class="security-modal__muted"
@@ -321,7 +284,7 @@
           type="button"
           class="button security-modal__danger-outline"
           ng-if="manageSecurityCtrl.passkeySupported"
-          ng-disabled="manageSecurityCtrl.passkeys.length < 1 || manageSecurityCtrl.isBusy()"
+          ng-disabled="manageSecurityCtrl.isBusy()"
           ng-click="manageSecurityCtrl.requestRemovePassword()"
         >
           {{'REMOVE_PASSWORD' | translate}}
@@ -355,33 +318,24 @@
           </button>
         </div>
       </div>
-
-      <p
-        class="security-modal__hint"
-        ng-if="manageSecurityCtrl.passkeySupported && manageSecurityCtrl.passkeys.length < 1 && !manageSecurityCtrl.showPasswordForm"
-      >
-        {{'PASSKEY_REQUIRED_TO_REMOVE_PASSWORD' | translate}}
-      </p>
     </div>
 
     <div ng-if="!manageSecurityCtrl.hasPassword">
-      <div
-        class="security-modal__passwordless-row"
+      <p
+        class="security-modal__muted"
         ng-if="!manageSecurityCtrl.showPasswordForm"
       >
-        <span class="security-modal__passwordless-badge">
-          <i class="fa fa-shield"></i> {{'PASSWORDLESS_ENABLED' | translate}}
-        </span>
-        <button
-          type="button"
-          class="button"
-          ng-if="manageSecurityCtrl.passkeySupported"
-          ng-disabled="manageSecurityCtrl.isBusy()"
-          ng-click="manageSecurityCtrl.openPasswordForm()"
-        >
-          {{'ADD_PASSWORD' | translate}}
-        </button>
-      </div>
+        {{'PASSWORDLESS_ENABLED' | translate}}
+      </p>
+      <button
+        type="button"
+        class="button"
+        ng-if="!manageSecurityCtrl.showPasswordForm && manageSecurityCtrl.passkeySupported"
+        ng-disabled="manageSecurityCtrl.isBusy()"
+        ng-click="manageSecurityCtrl.openPasswordForm()"
+      >
+        {{'ADD_PASSWORD' | translate}}
+      </button>
       <p
         class="security-modal__hint"
         ng-if="!manageSecurityCtrl.showPasswordForm && !manageSecurityCtrl.passkeySupported"

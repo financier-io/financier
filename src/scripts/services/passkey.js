@@ -6,6 +6,7 @@ import {
   startAuthentication,
   startRegistration,
 } from "@simplewebauthn/browser";
+import { requestSignupProof } from "./signupChallenge.js";
 
 const SIGNAL_TIMEOUT_MS = 2000;
 
@@ -146,9 +147,10 @@ angular.module("financier").factory("Passkey", ($http, $q) => {
     return data;
   }
 
-  // Shared lifecycle for every WebAuthn ceremony: fetch options (abortable),
-  // invoke browser WebAuthn API, verify with backend, and emit Signal updates.
+  // Shared lifecycle for every WebAuthn ceremony: prepare/fetch options
+  // (abortable), invoke browser WebAuthn API, verify, and emit Signal updates.
   function runCeremony({
+    prepareOptions,
     optionsUrl,
     optionsBody = {},
     headers = {},
@@ -164,8 +166,18 @@ angular.module("financier").factory("Passkey", ($http, $q) => {
     activeOptionsCancel = cancelDefer;
     const isCurrent = () => ceremonyId === activeCeremonyId;
 
-    return $http
-      .post(optionsUrl, optionsBody, { headers, timeout: cancelDefer.promise })
+    const bodyPromise = prepareOptions
+      ? $q.when(prepareOptions(cancelDefer.promise))
+      : $q.when(optionsBody);
+
+    return bodyPromise
+      .then((body) => {
+        if (!isCurrent()) return $q.reject(createAbortedError());
+        return $http.post(optionsUrl, body, {
+          headers,
+          timeout: cancelDefer.promise,
+        });
+      })
       .then(({ data }) => {
         if (!isCurrent()) return $q.reject(createAbortedError());
         return $q.when(start(data.options, isCurrent)).then((response) => {
@@ -240,18 +252,19 @@ angular.module("financier").factory("Passkey", ($http, $q) => {
     });
   }
 
-  function completeVerifyPasskey(token, { name } = {}) {
+  function signUp(email) {
+    const normalized = email.trim().toLowerCase();
     return runCeremony({
-      optionsUrl: "/manage/users/verify/passkey/options",
-      optionsBody: { token },
+      prepareOptions: (cancelPromise) =>
+        requestSignupProof($http, normalized, { timeout: cancelPromise }).then(
+          (altcha) => ({
+            email: normalized,
+            ...(altcha ? { altcha } : {}),
+          }),
+        ),
+      optionsUrl: "/manage/users/signup/passkey/options",
       start: (optionsJSON) => startRegistration({ optionsJSON }),
-      verifyUrl: "/manage/users/verify/passkey/complete",
-      buildVerifyBody: (challengeId, response) => ({
-        token,
-        challengeId,
-        response,
-        ...(name ? { name } : {}),
-      }),
+      verifyUrl: "/manage/users/signup/passkey/complete",
     });
   }
 
@@ -340,7 +353,7 @@ angular.module("financier").factory("Passkey", ($http, $q) => {
     remove,
     setPassword,
     removePassword,
-    completeVerifyPasskey,
+    signUp,
     completeRecoveryPasskey,
   };
 });

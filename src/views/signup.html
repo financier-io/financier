@@ -89,6 +89,7 @@
               name="email"
               autocomplete="email"
               ng-model="signupCtrl.email"
+              ng-disabled="signupCtrl.loading || signupCtrl.passkeyLoading"
               required
               autofocus
             />
@@ -108,10 +109,7 @@
             </div>
           </label>
         </div>
-        <p class="signup__passkey-note" ng-if="signupCtrl.mode === 'passkey'">
-          {{'SIGNUP_PASSKEY_EXPLANATION' | translate}}
-        </p>
-        <div class="signup__footer-row" ng-if="signupCtrl.mode === 'password'">
+        <div class="signup__footer-row">
           <label>
             {{'YOUR_PASSWORD' | translate}}
             <div class="signup__password-field">
@@ -120,6 +118,7 @@
                 name="password"
                 autocomplete="new-password"
                 ng-model="signupCtrl.password"
+                ng-disabled="signupCtrl.loading || signupCtrl.passkeyLoading"
                 required
                 ng-minlength="6"
               />
@@ -141,9 +140,10 @@
 
         <div class="signup__footer-row">
           <button
+            type="submit"
             class="signup__button"
             ladda="signupCtrl.loading"
-            ng-disabled="signupCtrl.form.$invalid"
+            ng-disabled="signupCtrl.form.$invalid || signupCtrl.loading || signupCtrl.passkeyLoading"
           >
             <span
               translate="TRY_FREE_FOR_DAYS"
@@ -156,40 +156,29 @@
           </div>
         </div>
 
-        <div class="signup__mode-toggle" ng-if="signupCtrl.passkeySupported">
+        <div
+          class="signup__passkey-section"
+          ng-if="signupCtrl.passkeySupported"
+        >
+          <div class="signin__divider">
+            <span>{{'OR_SIGNIN_WITH_PASSWORD' | translate}}</span>
+          </div>
+
           <button
             type="button"
-            class="signup__mode-link"
-            data-mode="passkey"
-            ng-if="signupCtrl.mode === 'password'"
-            ng-disabled="signupCtrl.loading"
-            ng-click="signupCtrl.setMode('passkey')"
+            class="signin__passkey-button"
+            ladda="signupCtrl.passkeyLoading"
+            ng-disabled="signupCtrl.loading || signupCtrl.passkeyLoading"
+            ng-click="signupCtrl.signupWithPasskey()"
           >
-            <i class="fa fa-key"></i> {{'SIGNUP_WITH_PASSKEY_INSTEAD' |
-            translate}}
-          </button>
-          <button
-            type="button"
-            class="signup__mode-link"
-            data-mode="password"
-            ng-if="signupCtrl.mode === 'passkey'"
-            ng-disabled="signupCtrl.loading"
-            ng-click="signupCtrl.setMode('password')"
-          >
-            {{'USE_PASSWORD_INSTEAD' | translate}}
+            <i class="fa fa-key"></i> {{'SIGNUP_WITH_PASSKEY' | translate}}
           </button>
         </div>
 
         <div
           class="signup__footer-note"
-          ng-if="signupCtrl.mode === 'password'"
           translate="SIGNUP_FINE_PRINT"
           translate-compile
-        ></div>
-        <div
-          class="signup__footer-note"
-          ng-if="signupCtrl.mode === 'passkey'"
-          translate="SIGNUP_PASSKEY_FINE_PRINT"
         ></div>
       </form>
 

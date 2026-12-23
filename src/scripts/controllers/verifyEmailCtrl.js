@@ -2,134 +2,24 @@ angular
   .module("financier")
   .controller(
     "verifyEmailCtrl",
-    function (User, Passkey, $state, $stateParams, $rootScope, $scope) {
+    function (User, $state, $stateParams, $rootScope) {
       this.loading = true;
-      this.passkeySupported = Passkey.isSupported();
-      this.needsPasskeySetup = false;
-      this.passkeyLoading = false;
-      this.passkeyError = null;
-      this.showPasswordFallback = !this.passkeySupported;
-      this.passwordFallbackLoading = false;
-      this.signedIn = false;
-
-      let destroyed = false;
-
-      const enterPasskeySetup = (data) => {
-        this.needsPasskeySetup = true;
-        this.email = data.email;
-        this.showPasswordFallback = !this.passkeySupported;
-      };
-
-      const finishSignedInVerification = () => {
-        this.needsPasskeySetup = false;
-        this.verified = true;
-        this.signedIn = true;
-        $rootScope.$broadcast("login");
-      };
-
-      const handleSetupError = (err, fallbackKey) => {
-        if (err?.status === 429) {
-          this.passkeyError = "TOO_MANY_ACCOUNT_REQUESTS";
-        } else if (err?.status === 404) {
-          this.needsPasskeySetup = false;
-          this.error = "GENERAL";
-        } else if (Passkey.isAlreadyRegisteredError(err)) {
-          this.passkeyError = "PASSKEY_ALREADY_REGISTERED";
-        } else if (Passkey.isUnsupportedAuthenticatorError(err)) {
-          this.passkeyError = "PASSKEY_AUTHENTICATOR_UNSUPPORTED";
-        } else {
-          this.passkeyError = fallbackKey;
-        }
-      };
 
       User.verifyEmail($stateParams.token)
-        .then((data) => {
-          if (destroyed) return;
-          if (data?.status === "passkey_setup_required") {
-            enterPasskeySetup(data);
-          } else {
-            this.verified = true;
-          }
+        .then(() => {
+          this.verified = true;
         })
         .catch((err) => {
-          if (destroyed) return;
-          if (
-            err?.status === 409 &&
-            err?.data?.status === "passkey_setup_required"
-          ) {
-            enterPasskeySetup(err.data);
-          } else {
-            this.error = err?.status === 429 ? "TOO_MANY_ATTEMPTS" : "GENERAL";
-          }
+          this.error = err?.status === 429 ? "TOO_MANY_ATTEMPTS" : "GENERAL";
         })
         .finally(() => {
-          if (!destroyed) this.loading = false;
+          this.loading = false;
         });
-
-      this.isBusy = () =>
-        Boolean(this.passkeyLoading || this.passwordFallbackLoading);
-
-      this.togglePasswordFallback = (show) => {
-        if (this.isBusy()) return;
-        Passkey.cancelPending();
-        this.passkeyError = null;
-        this.showPasswordFallback = show;
-      };
-
-      this.createPasskey = () => {
-        if (this.isBusy()) return;
-        this.passkeyLoading = true;
-        this.passkeyError = null;
-
-        return Passkey.completeVerifyPasskey($stateParams.token)
-          .then(() => {
-            if (!destroyed) finishSignedInVerification();
-          })
-          .catch((err) => {
-            if (!destroyed && !Passkey.isUserCanceledError(err)) {
-              handleSetupError(err, "PASSKEY_SETUP_ERROR");
-            }
-          })
-          .finally(() => {
-            if (!destroyed) this.passkeyLoading = false;
-          });
-      };
-
-      this.submitFallbackPassword = () => {
-        if (
-          this.isBusy() ||
-          !this.fallbackPassword ||
-          this.fallbackPassword.length < 6
-        ) {
-          return;
-        }
-        Passkey.cancelPending();
-        this.passwordFallbackLoading = true;
-        this.passkeyError = null;
-
-        return User.verifyEmail($stateParams.token, this.fallbackPassword)
-          .then(() => {
-            if (!destroyed) finishSignedInVerification();
-          })
-          .catch((err) => {
-            if (!destroyed) handleSetupError(err, "INTERNAL_ERROR");
-          })
-          .finally(() => {
-            if (!destroyed) this.passwordFallbackLoading = false;
-          });
-      };
 
       this.login = () => {
         $state.go("user.budget").then(() => {
           $rootScope.$broadcast("signin");
         });
       };
-
-      this.goBudgets = () => $state.go("user.budget");
-
-      $scope.$on("$destroy", () => {
-        destroyed = true;
-        Passkey.cancelPending();
-      });
     },
   );

@@ -50,62 +50,8 @@
   }
 }
 
-.signup__mode-toggle {
-  text-align: center;
+.signup__passkey-section {
   margin: 0.75em 0 1em;
-}
-
-.signup__mode-link {
-  background: none;
-  border: 0;
-  padding: 0.2em 0.4em;
-  color: $primary;
-  font-size: 0.85em;
-  text-decoration: underline;
-
-  i {
-    margin-right: 0.35em;
-  }
-
-  &:hover {
-    color: darken($primary, 10%);
-  }
-
-  &:disabled {
-    opacity: 0.5;
-    cursor: not-allowed;
-  }
-}
-
-.signup__passkey-note {
-  font-size: 0.85em;
-  color: $dark-gray;
-  margin: 0 0 1em;
-}
-
-.verify-email__fallback-toggle {
-  margin: 1em 0;
-  font-size: 0.95em;
-  opacity: 0.9;
-}
-
-.verify-email__link-button {
-  background: none;
-  border: 0;
-  color: $white;
-  text-decoration: underline;
-  font-size: 0.95em;
-  padding: 0.25em;
-}
-
-.verify-email__input {
-  background: rgba(255, 255, 255, 0.1);
-  border: 1px solid $white;
-  font-size: 1.2em;
-  color: $white;
-  padding: 0.25em 0.5em;
-  margin-top: 0.4em;
-  max-width: 100%;
 }
 
 .verify-email__field-error {
@@ -126,7 +72,6 @@
   border: 0;
 }
 
-.verify-email__button:disabled,
 .reset-password__button:disabled {
   opacity: 0.5;
   cursor: not-allowed;
@@ -142,7 +87,9 @@
     justify-content: center;
 
     .reset-password__card {
+      width: 100%;
       max-width: 380px;
+      margin: 0 auto;
     }
   }
 }
@@ -231,12 +178,6 @@
   border-top: 1px solid #eee;
 }
 
-.verify-email__label {
-  display: block;
-  margin-bottom: 0.75em;
-}
-
-.verify-email__error,
 .reset-password__inline-error {
   margin: 0.75em auto;
   padding: 0.5em 0.75em;
@@ -301,30 +242,15 @@
 }
 
 .security-modal__item-title {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 0.4em;
-  font-size: 0.9em;
-  min-width: 0;
-}
-
-.security-modal__item-name {
   display: inline-flex;
   align-items: center;
   gap: 0.4em;
+  font-size: 0.9em;
   min-width: 0;
 
   strong {
     overflow-wrap: anywhere;
   }
-}
-
-.security-modal__badge {
-  font-size: 0.75em;
-  padding: 0.1em 0.45em;
-  background: #f0f0f0;
-  color: $dark-gray;
 }
 
 .security-modal__item-meta {
@@ -358,36 +284,6 @@
   }
 }
 
-.security-modal__add-form {
-  margin-top: 0.65em;
-}
-
-.security-modal__add-row {
-  display: flex;
-  gap: 0.5em;
-  align-items: stretch;
-
-  input {
-    flex: 1;
-    min-width: 0;
-    padding: 5px 10px;
-    font-size: 0.9rem;
-    height: auto;
-    border: 1px solid #ccc;
-    background: $white;
-
-    &:focus {
-      border-color: $primary;
-      outline: 0;
-    }
-  }
-
-  button {
-    flex-shrink: 0;
-    white-space: nowrap;
-  }
-}
-
 .security-modal__password-form {
   margin-top: 0.65em;
 }
@@ -413,24 +309,6 @@
     opacity: 0.45;
     cursor: not-allowed;
   }
-}
-
-.security-modal__passwordless-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 0.5em;
-}
-
-.security-modal__passwordless-badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.35em;
-  padding: 0.35em 0.65em;
-  background: rgba($primary, 0.1);
-  color: darken($primary, 10%);
-  font-size: 0.85em;
 }
 
 .security-modal__method-toggle {
@@ -467,9 +345,5 @@
 @media (max-width: 560px) {
   .ngdialog.ngdialog-theme-default.ngdialog-theme-default--security {
     padding: 16px 8px;
-  }
-
-  .security-modal__add-row {
-    flex-direction: column;
   }
 }

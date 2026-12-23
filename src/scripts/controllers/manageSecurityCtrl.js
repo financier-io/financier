@@ -9,7 +9,6 @@ angular
     this.hasPassword = true;
     this.passkeys = [];
 
-    this.newPasskeyName = "";
     this.addingPasskey = false;
     this.editingId = null;
     this.editingName = "";
@@ -59,16 +58,35 @@ angular
       };
     };
 
-    const closeTransientPanels = () => {
+    const closeTransientPanels = ({
+      keepConfirm = false,
+      keepPasswordForm = false,
+      keepRename = false,
+    } = {}) => {
       this.showStepUpPrompt = false;
       this.stepUpPassword = "";
       pendingStepUp = null;
       this.readyToCreatePasskey = false;
-      this.confirmRemoveId = null;
-      this.confirmRemovePassword = false;
+      if (!keepConfirm) {
+        this.confirmRemoveId = null;
+        this.confirmRemovePassword = false;
+      }
+      if (!keepPasswordForm) {
+        this.showPasswordForm = false;
+        this.currentPassword = "";
+        this.newPassword = "";
+      }
+      if (!keepRename) {
+        this.editingId = null;
+        this.editingName = "";
+      }
     };
 
-    const handleError = (err, fallbackKey = "INTERNAL_ERROR") => {
+    const handleError = (
+      err,
+      fallbackKey = "INTERNAL_ERROR",
+      { treat404AsPasskeyNotFound = false } = {},
+    ) => {
       const code = err?.data?.errorMessage;
       if (code === "stepUpRequired") {
         clearStepUpCache();
@@ -86,7 +104,10 @@ angular
         this.error = "PASSKEY_REQUIRED_TO_REMOVE_PASSWORD";
       } else if (code === "passkeyLimitReached") {
         this.error = "PASSKEY_LIMIT_REACHED";
-      } else if (err?.status === 404 || code === "passkeyNotFound") {
+      } else if (
+        code === "passkeyNotFound" ||
+        (treat404AsPasskeyNotFound && err?.status === 404)
+      ) {
         this.editingId = null;
         this.editingName = "";
         this.confirmRemoveId = null;
@@ -110,9 +131,6 @@ angular
         this.removingPassword ||
         this.verifyingStepUp,
       );
-
-    this.canRemovePasskey = () =>
-      this.hasPassword || (this.passkeys.length > 1 && this.passkeySupported);
 
     this.cancelStepUpPrompt = () => {
       this.showStepUpPrompt = false;
@@ -150,14 +168,15 @@ angular
     loadSecurity();
 
     const promptPasswordStepUp = (actionFn) => {
+      this.confirmRemoveId = null;
       this.showStepUpPrompt = true;
       this.stepUpPassword = "";
       pendingStepUp = actionFn;
     };
 
     // Reuse cached step-up token, try passkey step-up directly when available
-    // (falling back to inline password if a hybrid user cancels), or prompt
-    // for current password on password-only accounts.
+    // (falling back to inline password on hybrid accounts if canceled or
+    // unavailable), or prompt for current password on password-only accounts.
     const withStepUp = (
       {
         requirePasskey = false,
@@ -173,7 +192,7 @@ angular
       }
 
       const canUsePasskey = this.passkeySupported && this.passkeys.length > 0;
-      if (requirePasskey || canUsePasskey) {
+      if (requirePasskey || !this.hasPassword || canUsePasskey) {
         if (!this.passkeySupported) {
           this.error = "PASSKEYS_NOT_SUPPORTED";
           return;
@@ -200,6 +219,12 @@ angular
               return;
             }
             handleError(err, fallbackError);
+            const isRateLimited =
+              err?.status === 429 ||
+              err?.data?.errorMessage === "accountLocked";
+            if (!requirePasskey && this.hasPassword && !isRateLimited) {
+              promptPasswordStepUp(actionFn);
+            }
           })
           .finally(() => {
             if (!destroyed && this[busyFlag] === busyValue) {
@@ -228,7 +253,9 @@ angular
           return next(res.stepUpToken, { freshStepUp: true });
         })
         .catch((err) => {
-          if (!destroyed) handleError(err);
+          if (!destroyed) {
+            handleError(err);
+          }
         })
         .finally(() => {
           if (!destroyed) this.verifyingStepUp = false;
@@ -244,15 +271,11 @@ angular
         { busyFlag: "addingPasskey", fallbackError: "PASSKEY_ADD_ERROR" },
         (stepUpToken, { freshStepUp = false } = {}) => {
           this.addingPasskey = true;
-          return Passkey.register({
-            name: (this.newPasskeyName || "").trim(),
-            stepUpToken,
-          })
+          return Passkey.register({ stepUpToken })
             .then((data) => {
               if (destroyed) return;
               this.hasPassword = Boolean(data.hasPassword);
               this.passkeys = data.passkeys || [];
-              this.newPasskeyName = "";
               this.successMessage = "PASSKEY_ADDED";
             })
             .catch((err) => {
@@ -277,7 +300,7 @@ angular
     this.startRename = (passkey) => {
       if (this.isBusy()) return;
       resetFeedback();
-      closeTransientPanels();
+      closeTransientPanels({ keepRename: true });
       this.editingId = passkey.id;
       this.editingName = passkey.name;
     };
@@ -309,18 +332,32 @@ angular
           this.successMessage = "PASSKEY_RENAMED";
         })
         .catch((err) => {
-          if (!destroyed) handleError(err);
+          if (!destroyed) {
+            handleError(err);
+          }
         })
         .finally(() => {
           if (!destroyed) this.savingRename = false;
         });
     };
 
+    const cannotRemovePasskeyReason = () => {
+      if (this.hasPassword) return null;
+      if (this.passkeys.length <= 1) return "PASSKEY_CANNOT_REMOVE_LAST";
+      if (!this.passkeySupported) return "PASSKEYS_NOT_SUPPORTED";
+      return null;
+    };
+
     this.requestRemovePasskey = (passkey) => {
-      if (!this.canRemovePasskey() || this.isBusy()) return;
+      if (this.isBusy()) return;
       resetFeedback();
       closeTransientPanels();
       this.editingId = null;
+      const reason = cannotRemovePasskeyReason();
+      if (reason) {
+        this.error = reason;
+        return;
+      }
       this.confirmRemoveId = passkey.id;
     };
 
@@ -329,9 +366,15 @@ angular
     };
 
     this.removePasskey = (passkey) => {
-      if (!this.canRemovePasskey() || this.isBusy()) return;
+      if (this.isBusy()) return;
+      const reason = cannotRemovePasskeyReason();
+      if (reason) {
+        this.confirmRemoveId = null;
+        this.error = reason;
+        return;
+      }
       resetFeedback();
-      closeTransientPanels();
+      closeTransientPanels({ keepConfirm: true });
 
       return withStepUp(
         {
@@ -347,6 +390,7 @@ angular
               if (destroyed) return;
               this.hasPassword = Boolean(data.hasPassword);
               this.passkeys = data.passkeys || [];
+              this.confirmRemoveId = null;
               if (this.editingId === passkey.id) this.cancelRename();
               if (this.passkeys.length === 0 && this.hasPassword) {
                 this.passwordMethod = "current";
@@ -356,7 +400,9 @@ angular
             })
             .catch((err) => {
               if (!destroyed && !Passkey.isUserCanceledError(err)) {
-                handleError(err);
+                handleError(err, "INTERNAL_ERROR", {
+                  treat404AsPasskeyNotFound: true,
+                });
               }
             })
             .finally(() => {
@@ -369,7 +415,7 @@ angular
     this.openPasswordForm = () => {
       if (this.isBusy()) return;
       resetFeedback();
-      closeTransientPanels();
+      closeTransientPanels({ keepPasswordForm: true });
       this.showPasswordForm = true;
       this.currentPassword = "";
       this.newPassword = "";
@@ -386,12 +432,16 @@ angular
     };
 
     this.requestRemovePassword = () => {
-      if (this.isBusy() || !this.hasPassword || this.passkeys.length < 1) {
+      if (this.isBusy() || !this.hasPassword) {
         return;
       }
       resetFeedback();
       closeTransientPanels();
       this.showPasswordForm = false;
+      if (this.passkeys.length < 1) {
+        this.error = "PASSKEY_REQUIRED_TO_REMOVE_PASSWORD";
+        return;
+      }
       this.confirmRemovePassword = true;
     };
 
@@ -448,7 +498,7 @@ angular
         return;
       }
       resetFeedback();
-      closeTransientPanels();
+      closeTransientPanels({ keepConfirm: true });
 
       return withStepUp(
         { requirePasskey: true, busyFlag: "removingPassword" },
@@ -461,6 +511,7 @@ angular
               this.hasPassword = Boolean(data.hasPassword);
               this.passkeys = data.passkeys || this.passkeys;
               this.showPasswordForm = false;
+              this.confirmRemovePassword = false;
               this.successMessage = "PASSWORD_REMOVED";
             })
             .catch((err) => {

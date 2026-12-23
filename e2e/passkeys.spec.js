@@ -168,7 +168,7 @@ test("first-class Level 2 passkey signup, verification enrollment, discoverable 
     }),
   );
 
-  // 1. Passwordless signup on /signup (default passkey tab)
+  // 1. Instant passkey signup right on /signup (email only -> WebAuthn immediately!)
   const salt = "e2e-passkey-salt";
   const secretNumber = 2;
   const challengeHash = crypto
@@ -176,7 +176,7 @@ test("first-class Level 2 passkey signup, verification enrollment, discoverable 
     .update(`${salt}${secretNumber}`)
     .digest("hex");
 
-  let capturedSignup = null;
+  let capturedSignupOptions = null;
   await page.route("**/manage/users/signup-challenge", (route) =>
     route.fulfill({
       status: 200,
@@ -190,58 +190,18 @@ test("first-class Level 2 passkey signup, verification enrollment, discoverable 
       }),
     }),
   );
-  await page.route("**/manage/users", (route) => {
-    capturedSignup = route.request().postDataJSON();
+  await page.route("**/manage/users/signup/passkey/options", (route) => {
+    capturedSignupOptions = route.request().postDataJSON();
     return route.fulfill({
       status: 200,
       contentType: "application/json",
-      body: JSON.stringify({ ok: true }),
+      body: JSON.stringify({
+        challengeId: "signup-chal-1",
+        options: makeCreationOptions(email, userId),
+      }),
     });
   });
-
-  await page.goto(`${baseUrl}/signup`);
-  await expect(page.locator(".loader")).toHaveClass(/loader--loaded/);
-  // Password signup is the calm default; opt into passkey signup with one click.
-  await expect(
-    page.locator('form[name="signupCtrl.form"] input[name="password"]'),
-  ).toHaveCount(1);
-  await page.locator('button.signup__mode-link[data-mode="passkey"]').click();
-  await expect(
-    page.locator('form[name="signupCtrl.form"] input[name="password"]'),
-  ).toHaveCount(0);
-
-  await page
-    .locator('form[name="signupCtrl.form"] input[name="email"]')
-    .fill(email);
-  await page
-    .locator('form[name="signupCtrl.form"] button.signup__button')
-    .click();
-
-  await expect.poll(() => capturedSignup).not.toBeNull();
-  expect(capturedSignup.email).toBe(email);
-  expect(capturedSignup.authMethod).toBe("passkey");
-  expect(capturedSignup.password).toBeUndefined();
-
-  // 2. Email verification link prompts real WebAuthn passkey creation & auto-signs in
-  await page.route("**/manage/users/verify", (route) =>
-    route.fulfill({
-      status: 200,
-      contentType: "application/json",
-      body: JSON.stringify({ status: "passkey_setup_required", email }),
-    }),
-  );
-  await page.route("**/manage/users/verify/passkey/options", (route) =>
-    route.fulfill({
-      status: 200,
-      contentType: "application/json",
-      body: JSON.stringify({
-        challengeId: "verify-chal-1",
-        options: makeCreationOptions(email, userId),
-        email,
-      }),
-    }),
-  );
-  await page.route("**/manage/users/verify/passkey/complete", (route) => {
+  await page.route("**/manage/users/signup/passkey/complete", (route) => {
     const body = route.request().postDataJSON();
     expect(body.response.id).toBeTruthy();
     expect(body.response.response.attestationObject).toBeTruthy();
@@ -252,31 +212,71 @@ test("first-class Level 2 passkey signup, verification enrollment, discoverable 
       backedUp: true,
       createdAt: Math.floor(Date.now() / 1000),
     });
-    signedIn = true;
     hasPassword = false;
+    return route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({ ok: true }),
+    });
+  });
+
+  await page.goto(`${baseUrl}/signup`);
+  await expect(page.locator(".loader")).toHaveClass(/loader--loaded/);
+
+  await page
+    .locator('form[name="signupCtrl.form"] input[name="email"]')
+    .fill(email);
+  await page.getByRole("button", { name: /Sign up with a passkey/i }).click();
+
+  await expect.poll(() => capturedSignupOptions).not.toBeNull();
+  expect(capturedSignupOptions.email).toBe(email);
+  expect(capturedSignupOptions.altcha).toBeTruthy();
+  await expect.poll(() => passkeys.length).toBe(1);
+  await expect(page.locator(".signup__footer-success")).toBeVisible();
+
+  // 2. 1-click email verification activates the account cleanly (zero extra wizard step!)
+  await page.route("**/manage/users/verify", (route) => {
+    expect(route.request().postDataJSON().token).toBe("verify-token-123");
+    return route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({ ok: true }),
+    });
+  });
+
+  await page.goto(`${baseUrl}/user/verify?token=verify-token-123`);
+  await expect(page.locator(".verify-email__text")).toContainText("Verified!");
+
+  // 3. Sign in with discoverable passkey via Conditional UI -> open Passkeys & security modal
+  let authVerifyCount = 0;
+  await page.route("**/manage/users/passkeys/authenticate/options", (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({
+        challengeId: `auth-chal-${authVerifyCount + 1}`,
+        options: makeRequestOptions([]),
+      }),
+    }),
+  );
+  await page.route("**/manage/users/passkeys/authenticate/verify", (route) => {
+    const body = route.request().postDataJSON();
+    expect(body.response.id).toBe(passkeys[0].id);
+    expect(body.response.response.signature).toBeTruthy();
+    expect(body.response.response.userHandle).toBeTruthy();
+    authVerifyCount += 1;
+    signedIn = true;
     return route.fulfill({
       status: 200,
       contentType: "application/json",
       body: JSON.stringify({
         ok: true,
-        status: "verified",
         name: email,
         roles: ["verified", "user"],
-        hasPassword: false,
       }),
     });
   });
 
-  await page.goto(`${baseUrl}/user/verify?token=verify-token-123`);
-  await expect(page.locator(".verify-email__text")).toContainText(
-    "Email confirmed!",
-  );
-  await page.locator(".verify-email__button").click();
-
-  await expect(page.locator(".verify-email__text")).toContainText("Verified!");
-  await expect.poll(() => passkeys.length).toBe(1);
-
-  // 3. Navigate to budgets -> open Passkeys & security modal -> verify passwordless lockout guard & add password
   await page.route("**/manage/users/account/security", (route) =>
     route.fulfill({
       status: 200,
@@ -326,20 +326,24 @@ test("first-class Level 2 passkey signup, verification enrollment, discoverable 
     });
   });
 
+  // Clicking Login on /user/verify opens Sign In where Conditional UI auto-signs in.
   await page.locator(".verify-email__button").click();
-  await expect(page.locator(".budgets__title").first()).toBeVisible();
+  await expect.poll(() => authVerifyCount).toBe(1);
+  await expect(page.locator(".ngdialog")).toHaveCount(0);
+  await expect(
+    page.getByRole("button", { name: /Passkeys & security/i }),
+  ).toBeVisible();
 
   await page.getByRole("button", { name: /Passkeys & security/i }).click();
   await expect(page.locator(".security-modal__item-title")).toContainText(
     "Chromium Virtual Key",
   );
-  await expect(
-    page.locator(".security-modal__passwordless-badge"),
-  ).toBeVisible();
-  // Remove button disabled because it's the only auth method
-  await expect(
-    page.locator(".security-modal__link-button--danger"),
-  ).toBeDisabled();
+  await expect(page.getByText("No password set.")).toBeVisible();
+  // Clicking Remove on the last passkey while passwordless shows a clear alert instead of disabling.
+  await page.locator(".security-modal__link-button--danger").click();
+  await expect(page.locator('.security-modal [role="alert"]')).toContainText(
+    "Add another passkey or a password before removing your last one.",
+  );
 
   // Add a password via real WebAuthn passkey reauth, then remove it again via reauth
   await page.getByRole("button", { name: "Add a password" }).click();
@@ -361,50 +365,7 @@ test("first-class Level 2 passkey signup, verification enrollment, discoverable 
   );
   await page.getByRole("button", { name: "Close" }).click();
 
-  // 4. Sign out, then sign back in with discoverable passkey!
-  // With CDP automaticPresenceSimulation=true, opening the Sign In modal
-  // exercises real Conditional UI (mediation: "conditional") auto-sign-in.
-  signedIn = false;
-  let authVerifyCount = 0;
-  await page.route("**/manage/users/passkeys/authenticate/options", (route) =>
-    route.fulfill({
-      status: 200,
-      contentType: "application/json",
-      body: JSON.stringify({
-        challengeId: `auth-chal-${authVerifyCount + 1}`,
-        options: makeRequestOptions([]),
-      }),
-    }),
-  );
-  await page.route("**/manage/users/passkeys/authenticate/verify", (route) => {
-    const body = route.request().postDataJSON();
-    expect(body.response.id).toBe(passkeys[0].id);
-    expect(body.response.response.signature).toBeTruthy();
-    expect(body.response.response.userHandle).toBeTruthy();
-    authVerifyCount += 1;
-    signedIn = true;
-    return route.fulfill({
-      status: 200,
-      contentType: "application/json",
-      body: JSON.stringify({
-        ok: true,
-        name: email,
-        roles: ["verified", "user"],
-      }),
-    });
-  });
-
-  await page.goto(`${baseUrl}/`);
-  await expect(page.locator(".loader")).toHaveClass(/loader--loaded/);
-  await page.locator(".budgets-header__action", { hasText: "Login" }).click();
-
-  await expect.poll(() => authVerifyCount).toBe(1);
-  await expect(page.locator(".ngdialog")).toHaveCount(0);
-  await expect(
-    page.getByRole("button", { name: /Passkeys & security/i }),
-  ).toBeVisible();
-
-  // 4b. Also test explicit "Sign in with a passkey" button click (no conditional UI).
+  // 4. Also test explicit "Use a passkey" button click (no conditional UI).
   signedIn = false;
   await page.addInitScript(() => {
     if (window.PublicKeyCredential) {
