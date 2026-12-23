@@ -103,6 +103,7 @@ jobs:
     runs-on: ubuntu-latest
     needs: build-and-push-image
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    timeout-minutes: 5
     permissions: {}
     concurrency:
       group: financier-staging-deploy
@@ -131,6 +132,7 @@ jobs:
           cat > /tmp/staging-deploy/wg-ci.conf <<EOF
           [Interface]
           Address = 10.99.0.3/32
+          MTU = 1380
           PrivateKey = ${WG_PRIV}
 
           [Peer]
@@ -156,6 +158,8 @@ jobs:
             -o UserKnownHostsFile=/tmp/staging-deploy/known_hosts \
             -o BatchMode=yes \
             -o ConnectTimeout=15 \
+            -o ServerAliveInterval=10 \
+            -o ServerAliveCountMax=3 \
             deploy-financier@10.99.0.1 deploy
 
       - name: Tear down wg-ci and wipe secrets
