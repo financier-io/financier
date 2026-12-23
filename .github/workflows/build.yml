@@ -144,8 +144,11 @@ jobs:
           printf '%s\n' "${SSH_KEY}" > /tmp/staging-deploy/id_ed25519
           printf '%s\n' "${SSH_HOST_KEY}" > /tmp/staging-deploy/known_hosts
           chmod 600 /tmp/staging-deploy/wg-ci.conf /tmp/staging-deploy/id_ed25519 /tmp/staging-deploy/known_hosts
+          sudo install -d -m 0700 -o root -g root /etc/wireguard
+          sudo install -m 0600 -o root -g root /tmp/staging-deploy/wg-ci.conf /etc/wireguard/wg-ci.conf
+          rm -f /tmp/staging-deploy/wg-ci.conf
 
-          sudo wg-quick up /tmp/staging-deploy/wg-ci.conf
+          sudo wg-quick up wg-ci
           ssh \
             -i /tmp/staging-deploy/id_ed25519 \
             -o IdentitiesOnly=yes \
@@ -158,8 +161,9 @@ jobs:
       - name: Tear down wg-ci and wipe secrets
         if: always()
         run: |
-          if [[ -f /tmp/staging-deploy/wg-ci.conf ]]; then
-            sudo wg-quick down /tmp/staging-deploy/wg-ci.conf || true
+          if sudo test -f /etc/wireguard/wg-ci.conf; then
+            sudo wg-quick down wg-ci || true
+            sudo rm -f /etc/wireguard/wg-ci.conf
           fi
           rm -rf /tmp/staging-deploy
 
