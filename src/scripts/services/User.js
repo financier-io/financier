@@ -2,7 +2,8 @@ import { submitSignup } from "./signupChallenge.js";
 
 angular.module("financier").factory("User", ($http) => {
   return {
-    create: (email, password) => submitSignup($http, email, password),
+    create: (email, password, options) =>
+      submitSignup($http, email, password, options),
     login: (email, password) => {
       return $http
         .post("/db/_session", {
@@ -40,8 +41,17 @@ angular.module("financier").factory("User", ($http) => {
     getStripePublishableKey: () => {
       return $http.get("/manage/billing/stripeKey").then((d) => d.data);
     },
-    verifyEmail: (token) => {
-      return $http.post("/manage/users/verify", { token }).then((d) => d.data);
+    verifyEmail: (token, password) => {
+      return $http
+        .post(
+          "/manage/users/verify",
+          {
+            token,
+            ...(password !== undefined ? { password } : {}),
+          },
+          { headers: { "X-Financier-Verify-Mode": "passkey-aware" } },
+        )
+        .then((d) => d.data);
     },
     requestResetPassword: (email) => {
       return $http

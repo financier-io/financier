@@ -14,6 +14,7 @@ import "./services/Settings.js";
 import "./services/Transaction.js";
 import "./services/splitTransaction.js";
 import "./services/User.js";
+import "./services/passkey.js";
 import "./services/uuid.js";
 import "./services/stripeLazyLoader.js";
 import "./services/payee.js";

@@ -1,5 +1,6 @@
-export function submitSignup($http, email, password) {
+export function submitSignup($http, email, password, options = {}) {
   email = email.trim().toLowerCase();
+  const isPasskeySignup = options.authMethod === "passkey";
   return $http
     .post("/manage/users/signup-challenge", { email })
     .then(
@@ -15,7 +16,7 @@ export function submitSignup($http, email, password) {
     .then((altcha) =>
       $http.post("/manage/users", {
         email,
-        password,
+        ...(isPasskeySignup ? { authMethod: "passkey" } : { password }),
         ...(altcha ? { altcha } : {}),
       }),
     )

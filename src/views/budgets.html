@@ -251,6 +251,12 @@
       <div class="budgets__title">{{'MANAGE_ACCOUNT' | translate}}</div>
 
       <p>
+        <button class="button" ng-click="userCtrl.manageSecurity()">
+          <i class="fa fa-key"></i> {{'PASSKEYS_AND_SECURITY' | translate}}
+        </button>
+      </p>
+
+      <p>
         <button class="button" ng-click="userCtrl.changeEmail()">
           {{'CHANGE_EMAIL' | translate}}
         </button>

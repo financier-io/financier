@@ -54,6 +54,7 @@
     "vitest-angular-mocks": "github:aeharding/vitest-angular-mocks"
   },
   "dependencies": {
+    "@simplewebauthn/browser": "^14.2.0",
     "@uirouter/angularjs": "^0.4.1",
     "altcha-lib": "2.8.0",
     "angular": "^1.5.9",

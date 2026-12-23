@@ -18,6 +18,7 @@ import "./controllers/resetPasswordCtrl.js";
 import "./controllers/requestResetPasswordCtrl.js";
 import "./controllers/changeEmailCtrl.js";
 import "./controllers/requestChangeEmailCtrl.js";
+import "./controllers/manageSecurityCtrl.js";
 import "./controllers/splitTransactionCtrl.js";
 import "./controllers/editSplitTransactionCtrl.js";
 import "./controllers/cancelClickCtrl.js";

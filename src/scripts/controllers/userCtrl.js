@@ -2,13 +2,23 @@ import moment from "moment";
 import removeLocalDataHtml from "../../views/modal/removeLocalData.html?raw";
 import signinHtml from "../../views/modal/signin.html?raw";
 import requestChangeEmailHtml from "../../views/modal/requestChangeEmail.html?raw";
+import manageSecurityHtml from "../../views/modal/manageSecurity.html?raw";
 import deleteAccountHtml from "../../views/modal/deleteAccount.html?raw";
 
 angular
   .module("financier")
   .controller(
     "userCtrl",
-    function ($rootScope, $scope, User, db, ngDialog, $timeout, $state) {
+    function (
+      $rootScope,
+      $scope,
+      User,
+      Passkey,
+      db,
+      ngDialog,
+      $timeout,
+      $state,
+    ) {
       $rootScope.loaded = true;
       this.loadingSubscription = true;
 
@@ -106,6 +116,7 @@ angular
       this.userDb = null;
 
       const getSession = () => {
+        this.loadingFailed = false;
         return User.session()
           .then((s) => {
             if (s.userCtx && s.userCtx.name) {
@@ -173,6 +184,15 @@ angular
           .then(removeLocalData);
       };
 
+      this.manageSecurity = () => {
+        ngDialog.open({
+          template: manageSecurityHtml,
+          controller: "manageSecurityCtrl as manageSecurityCtrl",
+          className:
+            "ngdialog-theme-default ngdialog-theme-default--security modal",
+        });
+      };
+
       this.changeEmail = () => {
         ngDialog.open({
           template: requestChangeEmailHtml,
@@ -198,7 +218,15 @@ angular
             // locally via logout(), dropping back to offline/free mode. Local
             // budgets are intentionally left on the device.
             return User.deleteAccount()
-              .then(() => this.logout())
+              .then((res) => {
+                if (res && res.signal) {
+                  Passkey.syncSignals(res.signal, {
+                    updateUserDetails: false,
+                    syncCredentials: true,
+                  });
+                }
+                return this.logout();
+              })
               .finally(() => {
                 this.deleteAccountLoading = false;
               });

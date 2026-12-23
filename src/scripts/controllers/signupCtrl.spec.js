@@ -79,4 +79,27 @@ describe("signup form failure recovery", () => {
     expect(controller.form.$valid).toBe(true);
     expect(element[0].querySelector("form button").disabled).toBe(false);
   });
+
+  it("preserves PASSKEY_SIGNUP_FALLBACK_PASSWORD message after switching to password mode on older backends", () => {
+    const pkScope = $rootScope.$new();
+    const pkCtrl = $controller("signupCtrl", {
+      $scope: pkScope,
+      User,
+      Passkey: { isSupported: () => true },
+    });
+    pkCtrl.email = "owner@example.com";
+    pkScope.$digest();
+    expect(pkCtrl.mode).toBe("passkey");
+
+    pkCtrl.submit("owner@example.com");
+    pkScope.$apply(() =>
+      pending[0].reject({
+        status: 422,
+        data: { errorMessage: "invalidPassword" },
+      }),
+    );
+    expect(pkCtrl.mode).toBe("password");
+    expect(pkCtrl.serverError).toBe("PASSKEY_SIGNUP_FALLBACK_PASSWORD");
+    pkScope.$destroy();
+  });
 });
