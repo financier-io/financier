@@ -2,8 +2,8 @@
   "name": "financier",
   "private": true,
   "type": "module",
-  "version": "1.11.2",
-  "releaseDate": "2026-12-06",
+  "version": "1.12.0",
+  "releaseDate": "2026-12-24",
   "description": "Straightforward budgeting",
   "main": "index.js",
   "scripts": {
