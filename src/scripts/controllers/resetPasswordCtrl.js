@@ -28,9 +28,9 @@ angular
 
         return Passkey.completeRecoveryPasskey($stateParams.token)
           .then(() => {
+            $rootScope.$broadcast("login");
             if (destroyed) return;
             this.passkeySuccess = true;
-            $rootScope.$broadcast("login");
           })
           .catch((err) => {
             if (destroyed || Passkey.isUserCanceledError(err)) {
@@ -71,6 +71,7 @@ angular
 
         User.resetPassword($stateParams.token, this.password)
           .then(() => {
+            this.password = "";
             if (!destroyed) {
               this.success = true;
             }
@@ -92,6 +93,7 @@ angular
 
       $scope.$on("$destroy", () => {
         destroyed = true;
+        this.password = "";
         Passkey.cancelPending();
       });
     },

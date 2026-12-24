@@ -1,17 +1,23 @@
-<ul class="dropdown">
+<ul class="dropdown" role="menu">
   <li
     class="dropdown__item"
+    role="menuitem"
+    tabindex="0"
     ng-if="logoutCtrl.manageAccount"
     ng-click="logoutCtrl.manageAccount({$event: $event})"
     translate="MANAGE_ACCOUNT"
   ></li>
   <li
     class="dropdown__item"
+    role="menuitem"
+    tabindex="0"
     ng-click="logoutCtrl.logout({$event: $event})"
     translate="LOGOUT"
   ></li>
   <li
     class="dropdown__item"
+    role="menuitem"
+    tabindex="0"
     ng-click="logoutCtrl.logoutAndRemove({$event: $event})"
     translate="LOGOUT_AND_CLEAR_LOCAL_BUDGETS"
   ></li>

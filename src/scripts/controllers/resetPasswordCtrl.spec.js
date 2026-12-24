@@ -93,4 +93,19 @@ describe("resetPasswordCtrl account recovery", () => {
     scope.$apply(() => ctrl.addRecoveryPasskey());
     expect(ctrl.error).toBe("GENERAL");
   });
+
+  it("broadcasts login even when destroyed mid-flight and clears password on success/destroy", () => {
+    const deferred = $q.defer();
+    Passkey.completeRecoveryPasskey.mockReturnValueOnce(deferred.promise);
+    const ctrl = mount();
+    const onLogin = vi.fn();
+    $rootScope.$on("login", onLogin);
+
+    ctrl.password = "new-secret-pw";
+    ctrl.addRecoveryPasskey();
+    scope.$destroy();
+    expect(ctrl.password).toBe("");
+    $rootScope.$apply(() => deferred.resolve({ ok: true }));
+    expect(onLogin).toHaveBeenCalledTimes(1);
+  });
 });

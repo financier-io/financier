@@ -50,12 +50,13 @@
 
   color: $danger;
 
-  &:hover {
+  &:hover:not(:disabled) {
     text-decoration: underline;
   }
 
   &:disabled {
-    background-color: desaturate($danger, 70%);
+    opacity: 0.55;
+    cursor: default;
   }
 }
 
@@ -64,11 +65,12 @@
 
   color: $blue-hover;
 
-  &:hover {
+  &:hover:not(:disabled) {
     text-decoration: underline;
   }
 
   &:disabled {
-    background-color: desaturate($blue-hover, 70%);
+    opacity: 0.55;
+    cursor: default;
   }
 }

@@ -13,10 +13,11 @@ angular
               syncCredentials: false,
             });
           }
+          $rootScope.$broadcast("sessionInvalidated");
           this.changed = true;
         })
-        .catch(() => {
-          this.error = true;
+        .catch((err) => {
+          this.error = err?.status === 429 ? "TOO_MANY_ATTEMPTS" : "GENERAL";
         })
         .finally(() => {
           this.loading = false;

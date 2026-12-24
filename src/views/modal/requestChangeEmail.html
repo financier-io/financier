@@ -73,12 +73,19 @@
 <div ng-if="requestChangeEmailCtrl.success">
   <p
     class="message--main message--success"
+    role="status"
+    aria-live="polite"
     translate="CHANGE_EMAIL_CONFIRMATION_SENT"
     translate-values="{email: requestChangeEmailCtrl.newEmail}"
   ></p>
 
   <footer>
-    <button type="button" class="primary" ng-click="closeThisDialog()">
+    <button
+      type="button"
+      class="primary"
+      autofocus
+      ng-click="closeThisDialog()"
+    >
       {{'CLOSE' | translate}}
     </button>
   </footer>

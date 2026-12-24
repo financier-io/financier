@@ -3,10 +3,20 @@ angular.module("financier").directive("autofocus", function ($timeout) {
     restrict: "A",
     link: function ($scope, $element, $attrs) {
       if ($attrs.autofocus && $attrs.autofocus !== "autofocus") {
-        if (!$scope.$eval($attrs.autofocus)) return;
+        if (!$scope.$eval($attrs.autofocus)) {
+          $element.removeAttr("autofocus");
+          return;
+        }
       }
-      $timeout(function () {
-        $element[0].focus();
+      const timer = $timeout(
+        function () {
+          $element[0].focus();
+        },
+        0,
+        false,
+      );
+      $scope.$on("$destroy", function () {
+        $timeout.cancel(timer);
       });
     },
   };

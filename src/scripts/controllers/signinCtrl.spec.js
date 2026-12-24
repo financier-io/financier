@@ -107,9 +107,17 @@ describe("signinCtrl passkey sign-in", () => {
     ctrl.login("a@b.com", "secret", vi.fn());
     expect(User.login).not.toHaveBeenCalled();
 
+    const beforeFailCalls = Passkey.signIn.mock.calls.filter(
+      ([opts]) => opts?.useBrowserAutofill === true,
+    ).length;
     scope.$apply(() => autofillDeferred.reject({ status: 401 }));
     expect(ctrl.passkeyLoading).toBe(false);
     expect(ctrl.errorKey).toBe("PASSKEY_SIGNIN_FAILED");
+    // Conditional UI re-arms after a failed post-interaction verification.
+    const afterFailCalls = Passkey.signIn.mock.calls.filter(
+      ([opts]) => opts?.useBrowserAutofill === true,
+    ).length;
+    expect(afterFailCalls).toBe(beforeFailCalls + 1);
   });
 
   it("signs in with passkey button, broadcasts login, and closes dialog", () => {
@@ -161,9 +169,62 @@ describe("signinCtrl passkey sign-in", () => {
   it("cancels pending passkey autofill before password login", () => {
     const ctrl = mount();
     const close = vi.fn();
+    ctrl.password = "secret123";
     scope.$apply(() => ctrl.login("a@b.com", "secret123", close));
     expect(Passkey.cancelPending).toHaveBeenCalled();
     expect(User.login).toHaveBeenCalledWith("a@b.com", "secret123");
     expect(close).toHaveBeenCalled();
+    expect(ctrl.password).toBe("");
+  });
+
+  it("broadcasts login even if dialog is destroyed mid-flight, re-arms autofill after cancel, and prevents href navigation on recovery link", () => {
+    const ctrl = mount();
+    const onLogin = vi.fn();
+    $rootScope.$on("login", onLogin);
+
+    // Clicking recovery link prevents default navigation and passes captured email.
+    ctrl.email = "recover@example.com";
+    ctrl.password = "temp-secret";
+    const preventDefault = vi.fn();
+    ctrl.requestResetPassword({ preventDefault });
+    expect(preventDefault).toHaveBeenCalledTimes(1);
+    expect(ngDialog.open).toHaveBeenCalledWith(
+      expect.objectContaining({ closeByNavigation: true }),
+    );
+    expect(ngDialog.open.mock.calls[0][0].resolve.userEmail()).toBe(
+      "recover@example.com",
+    );
+
+    // Re-mount and test cancel re-arming Conditional UI + detached login broadcast.
+    scope.$destroy();
+    element.remove();
+    const ctrl2 = mount();
+    expect(Passkey.signIn).toHaveBeenCalledWith(
+      expect.objectContaining({ useBrowserAutofill: true }),
+    );
+    const prevAutofillCalls = Passkey.signIn.mock.calls.filter(
+      ([opts]) => opts?.useBrowserAutofill === true,
+    ).length;
+
+    const cancelDeferred = $q.defer();
+    Passkey.signIn.mockReturnValueOnce(cancelDeferred.promise);
+    ctrl2.loginWithPasskey(vi.fn());
+    scope.$apply(() =>
+      cancelDeferred.reject(
+        Object.assign(new Error("canceled"), { name: "NotAllowedError" }),
+      ),
+    );
+    const nextAutofillCalls = Passkey.signIn.mock.calls.filter(
+      ([opts]) => opts?.useBrowserAutofill === true,
+    ).length;
+    expect(nextAutofillCalls).toBe(prevAutofillCalls + 1);
+
+    // If modal is destroyed while manual passkey login is in flight, login still broadcasts.
+    const lateDeferred = $q.defer();
+    Passkey.signIn.mockReturnValueOnce(lateDeferred.promise);
+    ctrl2.loginWithPasskey(vi.fn());
+    scope.$destroy();
+    $rootScope.$apply(() => lateDeferred.resolve({ ok: true }));
+    expect(onLogin).toHaveBeenCalledTimes(1);
   });
 });

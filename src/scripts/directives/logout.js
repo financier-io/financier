@@ -58,11 +58,47 @@ angular.module("financier").directive("logout", ($compile, $timeout) => {
           instance.close();
         });
 
+        content.on("keydown", (keyEvent) => {
+          const items = Array.from(
+            content[0].querySelectorAll('[role="menuitem"]'),
+          );
+          if (keyEvent.key === "Escape") {
+            keyEvent.preventDefault();
+            instance.close();
+            $element[0].focus();
+            return;
+          }
+          if (keyEvent.key === "ArrowDown" || keyEvent.key === "ArrowUp") {
+            if (!items.length) return;
+            keyEvent.preventDefault();
+            const currentIdx = items.indexOf(keyEvent.target);
+            const delta = keyEvent.key === "ArrowDown" ? 1 : -1;
+            const nextIdx =
+              currentIdx === -1
+                ? delta === 1
+                  ? 0
+                  : items.length - 1
+                : (currentIdx + delta + items.length) % items.length;
+            items[nextIdx].focus();
+            return;
+          }
+          if (
+            (keyEvent.key === "Enter" || keyEvent.key === " ") &&
+            keyEvent.target?.getAttribute?.("role") === "menuitem"
+          ) {
+            keyEvent.preventDefault();
+            keyEvent.target.click();
+          }
+        });
+
         instance.open();
 
         $timeout(() => {
           if (dropInstance === instance) {
             instance.position();
+            if (event?.type === "keydown") {
+              content[0].querySelector('[role="menuitem"]')?.focus?.();
+            }
           }
         });
 
@@ -76,6 +112,11 @@ angular.module("financier").directive("logout", ($compile, $timeout) => {
 
       $element.on("click", openOrToggle);
       $element.on("keydown", (event) => {
+        if (event.key === "Escape" && dropInstance) {
+          event.preventDefault();
+          dropInstance.close();
+          return;
+        }
         if (event.key === "Enter" || event.key === " ") {
           event.preventDefault();
           openOrToggle(event);

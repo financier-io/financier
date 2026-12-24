@@ -77,5 +77,40 @@ describe("logout directive", () => {
 
     const items = document.querySelectorAll(".drop-element .dropdown__item");
     expect(items).toHaveLength(2);
+    expect(items[0].getAttribute("role")).toBe("menuitem");
+    expect(items[0].getAttribute("tabindex")).toBe("0");
+
+    // Keyboard navigation: Enter/Space trigger items, Arrow keys cycle focus, Escape closes menu.
+    items[0].dispatchEvent(
+      new KeyboardEvent("keydown", { key: "Enter", bubbles: true }),
+    );
+    expect(scope.onLogout).toHaveBeenCalledTimes(1);
+    $timeout.flush();
+
+    // Open via keyboard, navigate with ArrowDown/ArrowUp, and close with Escape.
+    element[0].dispatchEvent(
+      new KeyboardEvent("keydown", { key: "Enter", bubbles: true }),
+    );
+    scope.$digest();
+    $timeout.flush();
+    const reopened = document.querySelectorAll(".drop-element .dropdown__item");
+    expect(reopened).toHaveLength(2);
+    expect(document.activeElement).toBe(reopened[0]);
+
+    reopened[0].dispatchEvent(
+      new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true }),
+    );
+    expect(document.activeElement).toBe(reopened[1]);
+
+    reopened[1].dispatchEvent(
+      new KeyboardEvent("keydown", { key: "ArrowUp", bubbles: true }),
+    );
+    expect(document.activeElement).toBe(reopened[0]);
+
+    reopened[0].dispatchEvent(
+      new KeyboardEvent("keydown", { key: "Escape", bubbles: true }),
+    );
+    $timeout.flush();
+    expect(document.querySelectorAll(".drop-element")).toHaveLength(0);
   });
 });

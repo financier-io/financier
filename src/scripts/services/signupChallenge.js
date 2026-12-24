@@ -14,16 +14,19 @@ export function requestSignupProof($http, email, { timeout } = {}) {
   );
 }
 
-export function submitSignup($http, email, password) {
+export function submitSignup($http, email, password, { timeout } = {}) {
   email = email.trim().toLowerCase();
-  return requestSignupProof($http, email)
-    .then((altcha) =>
-      $http.post("/manage/users", {
+  return requestSignupProof($http, email, { timeout })
+    .then((altcha) => {
+      const body = {
         email,
         password,
         ...(altcha ? { altcha } : {}),
-      }),
-    )
+      };
+      return timeout
+        ? $http.post("/manage/users", body, { timeout })
+        : $http.post("/manage/users", body);
+    })
     .then((response) => response.data);
 }
 

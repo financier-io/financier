@@ -320,7 +320,7 @@ describe("accountSettingsCtrl", () => {
     expect(Passkey.register).toHaveBeenLastCalledWith({
       stepUpToken: "stepup-pwd-1",
     });
-    expect(ctrl.successMessage).toBe("PASSKEY_ADDED");
+    expect(ctrl.successMessage).toBeNull();
     expect(ctrl.passkeys).toHaveLength(2);
   });
 
@@ -376,11 +376,12 @@ describe("accountSettingsCtrl", () => {
     expect(addModal.stepUpToken).toBeNull();
     expect(addModal.error).toBe("STEP_UP_EXPIRED");
 
-    // Re-verify and create passkey succeeds.
+    // Re-verify and add passkey succeeds without redundant banner.
     scope.$apply(() => addModal.verifyIdentity());
     expect(addModal.stepUpToken).toBe("stepup-pk-1");
     scope.$apply(() => addModal.createPasskey());
-    expect(ctrl.successMessage).toBe("PASSKEY_ADDED");
+    expect(ctrl.successMessage).toBeNull();
+    expect(ctrl.passkeys).toHaveLength(2);
   });
 
   it("lets hybrid accounts verify Remove passkey with either passkey or current password inside the same danger modal", () => {
@@ -405,7 +406,7 @@ describe("accountSettingsCtrl", () => {
       stepUpToken: "stepup-pwd-1",
     });
     expect(ctrl.passkeys).toHaveLength(0);
-    expect(ctrl.successMessage).toBe("PASSKEY_REMOVED");
+    expect(ctrl.successMessage).toBeNull();
   });
 
   it("renames passkeys in a native modal (handling 404 refresh) and opens Change email with unified reauth context", () => {
@@ -418,7 +419,8 @@ describe("accountSettingsCtrl", () => {
     renameModal.name = "  Work MacBook  ";
     scope.$apply(() => renameModal.submit());
     expect(Passkey.rename).toHaveBeenCalledWith("cred-1", "Work MacBook");
-    expect(ctrl.successMessage).toBe("PASSKEY_RENAMED");
+    expect(ctrl.passkeys[0].name).toBe("Work MacBook");
+    expect(ctrl.successMessage).toBeNull();
 
     // 404 on rename closes modal and refreshes security list.
     Passkey.rename.mockImplementationOnce(() => $q.reject({ status: 404 }));

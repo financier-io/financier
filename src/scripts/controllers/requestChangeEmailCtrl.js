@@ -53,8 +53,8 @@ angular
             return User.requestChangeEmail(email, { stepUpToken });
           })
           .then(() => {
-            if (destroyed) return;
             this.currentPassword = "";
+            if (destroyed) return;
             this.newEmail = email;
             this.success = true;
             document.activeElement?.blur?.();
@@ -70,6 +70,7 @@ angular
 
       $scope.$on("$destroy", () => {
         destroyed = true;
+        this.currentPassword = "";
         Passkey.cancelPending();
       });
     },
