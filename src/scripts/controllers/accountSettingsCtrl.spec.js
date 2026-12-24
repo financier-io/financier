@@ -282,38 +282,104 @@ describe("accountSettingsCtrl", () => {
     expect(ctrl.successMessage).toBe("PASSWORD_SAVED");
   });
 
-  it("prompts via top-level password modal for password-only Add passkey (with Safari NotAllowedError recovery)", () => {
+  it("runs a clear two-step Add passkey modal for password-only accounts (confirm password -> create passkey)", () => {
     Passkey.getSecurity.mockReturnValueOnce(
       $q.when({ hasPassword: true, passkeys: [] }),
     );
     const ctrl = mount();
 
-    scope.$apply(() => ctrl.addPasskey());
+    ctrl.addPasskey();
     expect(dialogCalls).toHaveLength(1);
+    const addModal = dialogCalls[0].modalCtrl;
+    expect(addModal.method).toBe("current");
+    expect(addModal.stepUpToken).toBeNull();
     expect(Passkey.register).not.toHaveBeenCalled();
 
-    // Simulate Safari/WebKit expiring user activation on register right after password step-up.
-    Passkey.register.mockReturnValueOnce(
-      $q.reject(
-        Object.assign(new Error("gesture expired"), {
-          name: "NotAllowedError",
-        }),
-      ),
-    );
-    const stepUpModal = dialogCalls[0].modalCtrl;
-    stepUpModal.password = "my-current-password";
-    scope.$apply(() => stepUpModal.submit());
+    // Step 1: confirm current password -> advances to Step 2 and wipes plaintext password.
+    addModal.currentPassword = "my-current-password";
+    scope.$apply(() => addModal.verifyIdentity());
     expect(Passkey.stepUpWithPassword).toHaveBeenCalledWith(
       "my-current-password",
     );
-    expect(ctrl.successMessage).toBe("STEP_UP_READY_CREATE_PASSKEY");
+    expect(addModal.stepUpToken).toBe("stepup-pwd-1");
+    expect(addModal.currentPassword).toBe("");
+    expect(Passkey.register).not.toHaveBeenCalled();
 
-    // Clicking Add passkey again uses the cached step-up token directly without re-opening modal.
-    scope.$apply(() => ctrl.addPasskey());
-    expect(dialogCalls).toHaveLength(1);
+    // Step 2: if user cancels browser prompt, stays on Step 2 with stepUpToken intact.
+    Passkey.register.mockReturnValueOnce(
+      $q.reject(
+        Object.assign(new Error("user canceled"), { name: "NotAllowedError" }),
+      ),
+    );
+    scope.$apply(() => addModal.createPasskey());
+    expect(addModal.stepUpToken).toBe("stepup-pwd-1");
+    expect(addModal.error).toBeNull();
+
+    // Clicking Create passkey again completes registration and updates /account.
+    scope.$apply(() => addModal.createPasskey());
     expect(Passkey.register).toHaveBeenLastCalledWith({
       stepUpToken: "stepup-pwd-1",
     });
+    expect(ctrl.successMessage).toBe("PASSKEY_ADDED");
+    expect(ctrl.passkeys).toHaveLength(2);
+  });
+
+  it("lets hybrid accounts verify existing passkey in Step 1 of Add passkey and falls back to Step 1 if step-up expires", () => {
+    const ctrl = mount();
+
+    ctrl.addPasskey();
+    expect(dialogCalls).toHaveLength(1);
+    const addModal = dialogCalls[0].modalCtrl;
+    expect(addModal.method).toBe("passkey");
+
+    // Step 1: verify with existing passkey.
+    scope.$apply(() => addModal.verifyIdentity());
+    expect(Passkey.stepUpWithPasskey).toHaveBeenCalledTimes(1);
+    expect(addModal.stepUpToken).toBe("stepup-pk-1");
+
+    // Step 2: if server says stepUpRequired, drops cleanly back to Step 1 with STEP_UP_EXPIRED.
+    Passkey.register.mockReturnValueOnce(
+      $q.reject({ status: 401, data: { errorMessage: "stepUpRequired" } }),
+    );
+    scope.$apply(() => addModal.createPasskey());
+    expect(addModal.stepUpToken).toBeNull();
+    expect(addModal.error).toBe("STEP_UP_EXPIRED");
+
+    // Step 1 malformed response without stepUpToken surfaces error without advancing.
+    Passkey.stepUpWithPasskey.mockReturnValueOnce($q.when({}));
+    scope.$apply(() => addModal.verifyIdentity());
+    expect(addModal.stepUpToken).toBeNull();
+    expect(addModal.error).toBe("PASSKEY_ADD_ERROR");
+
+    // Re-verify, hit already-registered on Step 2 -> stays on Step 2 with stepUpToken intact.
+    scope.$apply(() => addModal.verifyIdentity());
+    expect(addModal.stepUpToken).toBe("stepup-pk-1");
+    Passkey.register.mockReturnValueOnce(
+      $q.reject(
+        Object.assign(new Error("already registered"), {
+          name: "InvalidStateError",
+        }),
+      ),
+    );
+    scope.$apply(() => addModal.createPasskey());
+    expect(addModal.stepUpToken).toBe("stepup-pk-1");
+    expect(addModal.error).toBe("PASSKEY_ALREADY_REGISTERED");
+
+    // Client-side TTL expiry drops cleanly back to Step 1 without calling Passkey.register.
+    const nowSpy = vi
+      .spyOn(Date, "now")
+      .mockReturnValue(Date.now() + 10 * 60 * 1000);
+    const prevRegisterCalls = Passkey.register.mock.calls.length;
+    scope.$apply(() => addModal.createPasskey());
+    nowSpy.mockRestore();
+    expect(Passkey.register.mock.calls.length).toBe(prevRegisterCalls);
+    expect(addModal.stepUpToken).toBeNull();
+    expect(addModal.error).toBe("STEP_UP_EXPIRED");
+
+    // Re-verify and create passkey succeeds.
+    scope.$apply(() => addModal.verifyIdentity());
+    expect(addModal.stepUpToken).toBe("stepup-pk-1");
+    scope.$apply(() => addModal.createPasskey());
     expect(ctrl.successMessage).toBe("PASSKEY_ADDED");
   });
 
@@ -340,43 +406,6 @@ describe("accountSettingsCtrl", () => {
     });
     expect(ctrl.passkeys).toHaveLength(0);
     expect(ctrl.successMessage).toBe("PASSKEY_REMOVED");
-  });
-
-  it("keeps addingPasskey continuously true across passkey step-up and register without spinner flicker", () => {
-    const stepUpDeferred = $q.defer();
-    const registerDeferred = $q.defer();
-    Passkey.stepUpWithPasskey.mockReturnValueOnce(stepUpDeferred.promise);
-    Passkey.register.mockReturnValueOnce(registerDeferred.promise);
-
-    const ctrl = mount();
-    const busyValues = [];
-    scope.$watch(
-      () => ctrl.addingPasskey,
-      (val) => busyValues.push(val),
-    );
-    scope.$digest();
-    busyValues.length = 0;
-
-    ctrl.addPasskey();
-    scope.$digest();
-    expect(ctrl.addingPasskey).toBe(true);
-
-    stepUpDeferred.resolve({
-      stepUpToken: "stepup-pk-1",
-      method: "passkey",
-      expiresIn: 300,
-    });
-    scope.$digest();
-    expect(ctrl.addingPasskey).toBe(true);
-    expect(busyValues).toEqual([true]);
-
-    registerDeferred.resolve({
-      hasPassword: true,
-      passkeys: ctrl.passkeys,
-    });
-    scope.$digest();
-    expect(ctrl.addingPasskey).toBe(false);
-    expect(busyValues).toEqual([true, false]);
   });
 
   it("renames passkeys in a native modal (handling 404 refresh) and opens Change email with unified reauth context", () => {

@@ -54,6 +54,17 @@
   margin: 0.75em 0 1em;
 }
 
+.signup__passkey-hint {
+  margin: 0.4em 0 0;
+  font-size: 0.8em;
+  color: $dark-gray;
+  text-align: center;
+}
+
+.signup__password-divider {
+  margin: 1em 0 0;
+}
+
 .verify-email__field-error {
   margin-top: 0.3em;
   font-size: 0.9em;

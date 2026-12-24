@@ -109,6 +109,37 @@
             </div>
           </label>
         </div>
+        <div
+          class="signup__passkey-section"
+          ng-if="signupCtrl.passkeySupported"
+        >
+          <button
+            type="button"
+            class="signin__passkey-button"
+            ladda="signupCtrl.passkeyLoading"
+            ng-disabled="signupCtrl.loading || signupCtrl.passkeyLoading"
+            ng-click="signupCtrl.signupWithPasskey()"
+          >
+            <i class="fa fa-key"></i> {{'SIGNUP_WITH_PASSKEY' | translate}}
+          </button>
+
+          <p class="signup__passkey-hint">
+            {{'SIGNUP_PASSKEY_NO_PASSWORD' | translate}}
+          </p>
+
+          <div
+            ng-if="signupCtrl.serverError && signupCtrl.serverErrorSource === 'passkey'"
+            class="message"
+            role="alert"
+          >
+            {{signupCtrl.serverError | translate}}
+          </div>
+
+          <div class="signin__divider signup__password-divider">
+            <span>{{'OR_SIGNUP_WITH_PASSWORD' | translate}}</span>
+          </div>
+        </div>
+
         <div class="signup__footer-row">
           <label>
             {{'YOUR_PASSWORD' | translate}}
@@ -151,28 +182,13 @@
             ></span>
           </button>
 
-          <div ng-if="signupCtrl.serverError" class="message" role="alert">
+          <div
+            ng-if="signupCtrl.serverError && signupCtrl.serverErrorSource !== 'passkey'"
+            class="message"
+            role="alert"
+          >
             {{signupCtrl.serverError | translate}}
           </div>
-        </div>
-
-        <div
-          class="signup__passkey-section"
-          ng-if="signupCtrl.passkeySupported"
-        >
-          <div class="signin__divider">
-            <span>{{'OR_SIGNIN_WITH_PASSWORD' | translate}}</span>
-          </div>
-
-          <button
-            type="button"
-            class="signin__passkey-button"
-            ladda="signupCtrl.passkeyLoading"
-            ng-disabled="signupCtrl.loading || signupCtrl.passkeyLoading"
-            ng-click="signupCtrl.signupWithPasskey()"
-          >
-            <i class="fa fa-key"></i> {{'SIGNUP_WITH_PASSKEY' | translate}}
-          </button>
         </div>
 
         <div

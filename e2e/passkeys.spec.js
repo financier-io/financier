@@ -222,6 +222,9 @@ test("first-class Level 2 passkey signup, verification, discoverable sign-in, de
 
   await page.goto(`${baseUrl}/signup`);
   await expect(page.locator(".loader")).toHaveClass(/loader--loaded/);
+  await expect(page.locator(".signup__passkey-hint")).toContainText(
+    "No password needed.",
+  );
 
   await page
     .locator('form[name="signupCtrl.form"] input[name="email"]')
@@ -261,7 +264,7 @@ test("first-class Level 2 passkey signup, verification, discoverable sign-in, de
   );
   await page.route("**/manage/users/passkeys/authenticate/verify", (route) => {
     const body = route.request().postDataJSON();
-    expect(body.response.id).toBe(passkeys[0].id);
+    expect(passkeys.map((p) => p.id)).toContain(body.response.id);
     expect(body.response.response.signature).toBeTruthy();
     expect(body.response.response.userHandle).toBeTruthy();
     authVerifyCount += 1;
@@ -453,21 +456,27 @@ test("first-class Level 2 passkey signup, verification, discoverable sign-in, de
   stepUpGate = new Promise((resolve) => {
     releaseStepUp = resolve;
   });
-  await page.route("**/manage/users/passkeys/register/options", (route) =>
-    route.fulfill({
+  let registerOptionsStepUpHeader = null;
+  let registerVerifyStepUpHeader = null;
+  let registerCount = 0;
+  await page.route("**/manage/users/passkeys/register/options", (route) => {
+    registerOptionsStepUpHeader = route.request().headers()["x-step-up-token"];
+    registerCount += 1;
+    return route.fulfill({
       status: 200,
       contentType: "application/json",
       body: JSON.stringify({
-        challengeId: "reg-chal-2",
+        challengeId: `reg-chal-${registerCount + 1}`,
         options: makeCreationOptions(email, userId),
       }),
-    }),
-  );
+    });
+  });
   await page.route("**/manage/users/passkeys/register/verify", (route) => {
+    registerVerifyStepUpHeader = route.request().headers()["x-step-up-token"];
     const body = route.request().postDataJSON();
     passkeys.push({
       id: body.response.id,
-      name: "Work Laptop",
+      name: registerCount === 1 ? "Work Laptop" : "Backup Key",
       deviceType: "multiDevice",
       backedUp: true,
       createdAt: Math.floor(Date.now() / 1000),
@@ -484,10 +493,11 @@ test("first-class Level 2 passkey signup, verification, discoverable sign-in, de
   await expect(page.getByText("No passkeys yet.")).toBeVisible();
 
   await page.getByRole("button", { name: /Add passkey/i }).click();
-  // Single clean top-level modal (no modal inside modal!)
+  // Single clean two-step Add passkey modal (Step 1: confirm identity, Step 2: create passkey)
   await expect(page.locator(".ngdialog")).toHaveCount(1);
-  await expect(page.locator(".ngdialog h2")).toContainText(
-    "Confirm your password",
+  await expect(page.locator(".ngdialog h2")).toContainText("Add passkey");
+  await expect(page.locator(".ngdialog")).toContainText(
+    "To add a new passkey, first confirm your identity.",
   );
   await page
     .locator('.ngdialog input[name="currentPassword"]')
@@ -505,13 +515,44 @@ test("first-class Level 2 passkey signup, verification, discoverable sign-in, de
   releaseStepUp();
   stepUpGate = null;
 
+  // Step 2: identity confirmed inside the same modal -> click Create passkey!
+  await expect(page.locator(".ngdialog .message--success")).toContainText(
+    "Identity confirmed. You're ready to create your new passkey.",
+  );
+  await page
+    .locator(".ngdialog button.primary", { hasText: /Create passkey/i })
+    .click();
+
   await expect(page.locator(".ngdialog")).toHaveCount(0);
+  expect(registerOptionsStepUpHeader).toBe("e2e-pwd-step-up-token");
+  expect(registerVerifyStepUpHeader).toBe("e2e-pwd-step-up-token");
   await expect(
     page.locator(".account-settings__banner--success"),
   ).toContainText("Passkey added.");
   await expect(page.locator(".account-settings__passkey-name")).toContainText(
     "Work Laptop",
   );
+
+  // Also test hybrid Add passkey flow end-to-end: Step 1 existing passkey verification -> Step 2 Create passkey
+  await page.getByRole("button", { name: /Add passkey/i }).click();
+  await expect(page.locator(".ngdialog")).toHaveCount(1);
+  await expect(page.locator(".ngdialog")).toContainText(
+    "Verify with an existing passkey",
+  );
+  await expect(page.locator(".ngdialog")).toContainText(
+    "You'll confirm with an existing passkey first, then create your new passkey.",
+  );
+  await page.locator('.ngdialog button[type="submit"]').click();
+  await expect(page.locator(".ngdialog .message--success")).toContainText(
+    "Identity confirmed. You're ready to create your new passkey.",
+  );
+  await page
+    .locator(".ngdialog button.primary", { hasText: /Create passkey/i })
+    .click();
+  await expect(page.locator(".ngdialog")).toHaveCount(0);
+  expect(registerOptionsStepUpHeader).toBe("e2e-step-up-token");
+  expect(registerVerifyStepUpHeader).toBe("e2e-step-up-token");
+  await expect(page.locator(".account-settings__passkey-name")).toHaveCount(2);
 
   // 5. Verify Manage account is also accessible from the sidebar dropdown inside a budget!
   await page
