@@ -77,10 +77,7 @@
     <div class="signup__footer-container">
       <h2>{{'SIGNUP' | translate}}</h2>
 
-      <form
-        name="signupCtrl.form"
-        ng-submit="signupCtrl.submit(signupCtrl.email, signupCtrl.password)"
-      >
+      <form name="signupCtrl.form" ng-submit="signupCtrl.submit()">
         <div class="signup__footer-row">
           <label>
             {{'YOUR_EMAIL' | translate}}
@@ -89,7 +86,7 @@
               name="email"
               autocomplete="email"
               ng-model="signupCtrl.email"
-              ng-disabled="signupCtrl.loading || signupCtrl.passkeyLoading"
+              ng-disabled="signupCtrl.loading"
               required
               autofocus
             />
@@ -109,38 +106,39 @@
             </div>
           </label>
         </div>
+
         <div
-          class="signup__passkey-section"
+          class="signup__method-tabs"
+          role="group"
+          aria-label="{{'SIGNUP_METHOD' | translate}}"
           ng-if="signupCtrl.passkeySupported"
         >
           <button
             type="button"
-            class="signin__passkey-button"
-            ladda="signupCtrl.passkeyLoading"
-            ng-disabled="signupCtrl.loading || signupCtrl.passkeyLoading"
-            ng-click="signupCtrl.signupWithPasskey()"
+            class="signup__method-tab"
+            ng-class="{'signup__method-tab--active': signupCtrl.method === 'password'}"
+            ng-attr-aria-pressed="{{signupCtrl.method === 'password'}}"
+            ng-disabled="signupCtrl.loading"
+            ng-click="signupCtrl.setMethod('password')"
           >
-            <i class="fa fa-key"></i> {{'SIGNUP_WITH_PASSKEY' | translate}}
+            {{'PASSWORD' | translate}}
           </button>
-
-          <p class="signup__passkey-hint">
-            {{'SIGNUP_PASSKEY_NO_PASSWORD' | translate}}
-          </p>
-
-          <div
-            ng-if="signupCtrl.serverError && signupCtrl.serverErrorSource === 'passkey'"
-            class="message"
-            role="alert"
+          <button
+            type="button"
+            class="signup__method-tab"
+            ng-class="{'signup__method-tab--active': signupCtrl.method === 'passkey'}"
+            ng-attr-aria-pressed="{{signupCtrl.method === 'passkey'}}"
+            ng-disabled="signupCtrl.loading"
+            ng-click="signupCtrl.setMethod('passkey')"
           >
-            {{signupCtrl.serverError | translate}}
-          </div>
-
-          <div class="signin__divider signup__password-divider">
-            <span>{{'OR_SIGNUP_WITH_PASSWORD' | translate}}</span>
-          </div>
+            {{'PASSKEY' | translate}}
+          </button>
         </div>
 
-        <div class="signup__footer-row">
+        <div
+          class="signup__footer-row"
+          ng-if="signupCtrl.method === 'password'"
+        >
           <label>
             {{'YOUR_PASSWORD' | translate}}
             <div class="signup__password-field">
@@ -149,7 +147,7 @@
                 name="password"
                 autocomplete="new-password"
                 ng-model="signupCtrl.password"
-                ng-disabled="signupCtrl.loading || signupCtrl.passkeyLoading"
+                ng-disabled="signupCtrl.loading"
                 required
                 ng-minlength="6"
               />
@@ -169,12 +167,16 @@
           </label>
         </div>
 
+        <p class="signup__passkey-note" ng-if="signupCtrl.method === 'passkey'">
+          {{'SIGNUP_PASSKEY_NOTE' | translate}}
+        </p>
+
         <div class="signup__footer-row">
           <button
             type="submit"
             class="signup__button"
             ladda="signupCtrl.loading"
-            ng-disabled="signupCtrl.form.$invalid || signupCtrl.loading || signupCtrl.passkeyLoading"
+            ng-disabled="signupCtrl.form.$invalid || signupCtrl.loading"
           >
             <span
               translate="TRY_FREE_FOR_DAYS"
@@ -182,11 +184,7 @@
             ></span>
           </button>
 
-          <div
-            ng-if="signupCtrl.serverError && signupCtrl.serverErrorSource !== 'passkey'"
-            class="message"
-            role="alert"
-          >
+          <div ng-if="signupCtrl.serverError" class="message" role="alert">
             {{signupCtrl.serverError | translate}}
           </div>
         </div>

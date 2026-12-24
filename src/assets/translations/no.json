@@ -373,7 +373,6 @@
   "RECOVERY_PASSWORD_TITLE": "Velg et nytt passord",
   "RECOVERY_PASSKEY_TITLE": "Legg til en ny passnøkkel",
   "RECOVERY_PASSKEY_FOOTNOTE": "Fjerner eventuelt tidligere passord og logger ut andre enheter.",
-  "SIGNUP_WITH_PASSKEY": "Registrer deg med passnøkkel",
   "REMOVE_PASSKEY_TITLE": "Fjern passnøkkel",
   "REMOVE_PASSKEY_CONFIRM_MESSAGE": "Er du sikker på at du vil fjerne \"{{name}}\"?",
   "REMOVE_PASSWORD_TITLE": "Fjern passord",
@@ -383,9 +382,9 @@
   "PASSKEY_NAME": "Navn på passnøkkel",
   "VERIFY_WITH_EXISTING_PASSKEY": "Bekreft med en eksisterende passnøkkel",
   "ADD_PASSKEY_STEP1_DESCRIPTION": "For å legge til en ny passnøkkel, bekreft først identiteten din.",
-  "ADD_PASSKEY_EXISTING_PASSKEY_HINT": "Du bekrefter først med en eksisterende passnøkkel, og oppretter deretter den nye.",
-  "ADD_PASSKEY_STEP2_DESCRIPTION": "Identitet bekreftet. Du er klar til å opprette den nye passnøkkelen.",
-  "CREATE_PASSKEY": "Opprett passnøkkel",
-  "SIGNUP_PASSKEY_NO_PASSWORD": "Du trenger ikke passord.",
-  "OR_SIGNUP_WITH_PASSWORD": "eller med passord"
+  "ADD_PASSKEY_EXISTING_PASSKEY_HINT": "Du bekrefter først med en eksisterende passnøkkel, og legger deretter til den nye.",
+  "ADD_PASSKEY_STEP2_DESCRIPTION": "Identitet bekreftet. Du er klar til å legge til den nye passnøkkelen.",
+  "PASSKEY": "Passnøkkel",
+  "SIGNUP_METHOD": "Innloggingsmetode",
+  "SIGNUP_PASSKEY_NOTE": "Du trenger ikke passord. Du oppretter en passnøkkel for å logge inn."
 }
