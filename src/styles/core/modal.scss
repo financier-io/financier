@@ -2,6 +2,10 @@
   background-color: $white;
   border-radius: 0;
   border: 5px solid $primary;
+  font-family: inherit;
+  font-size: 1rem;
+  line-height: 1.5;
+  color: $dark-gray;
 }
 
 .ngdialog.ngdialog-theme-default--danger .ngdialog-content {
@@ -9,7 +13,7 @@
 }
 
 .modal__info {
-  font-size: 0.7em;
+  font-size: 0.8rem;
   line-height: 1.4;
   padding: 0.5em;
   margin-top: 1em;
@@ -46,7 +50,6 @@
 
   form {
     label {
-      font-size: 0.9em;
       display: block;
       margin-top: 0.5em;
     }
@@ -91,16 +94,26 @@
 
       transition: background-color 250ms ease;
 
-      &:focus {
+      &:focus:not(:focus-visible) {
         outline: 0;
       }
 
-      &:hover {
+      &:focus-visible {
+        outline: 2px solid $primary;
+        outline-offset: 2px;
+      }
+
+      &:hover:not(:disabled) {
         background-color: #eee;
       }
 
-      &:active {
+      &:active:not(:disabled) {
         background-color: #ddd;
+      }
+
+      &:disabled {
+        opacity: 0.65;
+        cursor: default;
       }
 
       &.primary {

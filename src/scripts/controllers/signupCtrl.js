@@ -1,11 +1,20 @@
 angular
   .module("financier")
-  .controller("signupCtrl", function ($scope, User, Passkey) {
+  .controller("signupCtrl", function ($scope, $q, User, Passkey) {
     this.passkeySupported = Passkey.isSupported();
     this.method = "password";
     this.loading = false;
 
     let destroyed = false;
+    let activeSignupCancel = null;
+
+    const cancelPendingPasswordSignup = () => {
+      if (activeSignupCancel) {
+        const toCancel = activeSignupCancel;
+        activeSignupCancel = null;
+        toCancel.resolve();
+      }
+    };
 
     const handleSignupError = (e, fallbackKey = "INTERNAL_ERROR") => {
       if (e?.data?.errorMessage === "existingEmail") {
@@ -26,7 +35,7 @@ angular
     };
 
     this.setMethod = (method) => {
-      if (this.loading || this.method === method) return;
+      if (this.loading || this.success || this.method === method) return;
       if (method !== "password" && method !== "passkey") return;
       if (method === "passkey" && !this.passkeySupported) return;
       this.method = method;
@@ -40,11 +49,15 @@ angular
     };
 
     this.submit = () => {
-      if (this.loading) return;
+      if (this.loading || this.success) return;
       if (!this.email || this.form?.$invalid) {
         if (this.form?.email) {
           this.form.email.$setDirty();
           this.form.email.$setTouched();
+        }
+        if (this.method === "password" && this.form?.password) {
+          this.form.password.$setDirty();
+          this.form.password.$setTouched();
         }
         return;
       }
@@ -69,16 +82,26 @@ angular
         return;
       }
 
-      User.create(this.email, this.password)
+      cancelPendingPasswordSignup();
+      const cancelDefer = $q.defer();
+      activeSignupCancel = cancelDefer;
+
+      User.create(this.email, this.password, { timeout: cancelDefer.promise })
         .then(() => {
+          this.password = "";
           if (destroyed) return;
           this.success = true;
+          this.form?.$setPristine?.();
+          this.form?.$setUntouched?.();
           document.activeElement?.blur?.();
         })
         .catch((e) => {
           if (!destroyed) handleSignupError(e);
         })
         .finally(() => {
+          if (activeSignupCancel === cancelDefer) {
+            activeSignupCancel = null;
+          }
           if (!destroyed) this.loading = false;
         });
     };
@@ -101,6 +124,8 @@ angular
 
     $scope.$on("$destroy", () => {
       destroyed = true;
+      this.password = "";
+      cancelPendingPasswordSignup();
       Passkey.cancelPending();
     });
   });

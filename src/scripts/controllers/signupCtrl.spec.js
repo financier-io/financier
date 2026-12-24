@@ -64,9 +64,36 @@ describe("signup form failure recovery", () => {
     expect(User.create).toHaveBeenLastCalledWith(
       "owner@example.com",
       "owner-password",
+      { timeout: expect.any(Object) },
     );
     scope.$apply(() => pending[1].resolve({}));
     expect(controller.success).toBe(true);
+    expect(controller.password).toBe("");
+    // Post-success form is locked, inert, and does not flash FIELD_REQUIRED when password clears.
+    expect(element[0].querySelector(".message")).toBeNull();
+    expect(element[0].querySelector('input[name="email"]').disabled).toBe(true);
+    expect(
+      element[0].querySelector("form button.signup__button").disabled,
+    ).toBe(true);
+    expect(element[0].querySelector("form").getAttribute("aria-hidden")).toBe(
+      "true",
+    );
+    expect(element[0].querySelector("form").hasAttribute("inert")).toBe(true);
+    submit();
+    expect(User.create).toHaveBeenCalledTimes(2);
+  });
+
+  it("cancels an in-flight password signup timeout promise when destroyed", () => {
+    submit();
+    const timeoutPromise = User.create.mock.calls[0][2].timeout;
+    let canceled = false;
+    timeoutPromise.then(() => {
+      canceled = true;
+    });
+    scope.$destroy();
+    $rootScope.$digest();
+    expect(canceled).toBe(true);
+    expect(controller.password).toBe("");
   });
 
   it("still requires an email change after a duplicate-address response", () => {
@@ -159,6 +186,10 @@ describe("signup form failure recovery", () => {
     expect(pkEl[0].querySelector('input[name="password"]')).not.toBeNull();
     expect(pkEl[0].querySelector(".message")).toBeNull();
     expect(pkEl[0].querySelector("button.signup__button").disabled).toBe(true);
+    // Submitting with missing password marks password dirty & touched.
+    pkScope.$apply(() => pkCtrl.submit());
+    expect(pkCtrl.form.password.$dirty).toBe(true);
+    expect(pkCtrl.form.password.$touched).toBe(true);
 
     // Duplicate email error persists across tab switches until email changes.
     const dupDefer = $q.defer();

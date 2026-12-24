@@ -1,12 +1,17 @@
 import moment from "moment";
 import removeLocalDataHtml from "../../views/modal/removeLocalData.html?raw";
 import signinHtml from "../../views/modal/signin.html?raw";
+import { preventDismissWhileLoading } from "../utils/dialogDismiss.js";
+
+const preventSigninDismissWhileLoading = preventDismissWhileLoading((ctrl) =>
+  Boolean(ctrl?.loading || ctrl?.passkeyLoading),
+);
 
 angular
   .module("financier")
   .controller(
     "userCtrl",
-    function ($rootScope, $scope, User, db, ngDialog, $timeout, $state) {
+    function ($rootScope, $scope, $q, User, db, ngDialog, $timeout, $state) {
       $rootScope.loaded = true;
       this.loadingSubscription = true;
 
@@ -108,11 +113,14 @@ angular
       };
 
       this.userDb = null;
+      let sessionSeq = 0;
 
       const getSession = () => {
+        const seq = ++sessionSeq;
         this.loadingFailed = false;
         return User.session()
           .then((s) => {
+            if (seq !== sessionSeq) return;
             if (s.userCtx && s.userCtx.name) {
               this.email = s.userCtx.name;
 
@@ -141,6 +149,7 @@ angular
             }
           })
           .catch(() => {
+            if (seq !== sessionSeq) return;
             this.loadingFailed = true;
           });
       };
@@ -151,7 +160,18 @@ angular
         getSession();
       });
 
+      $scope.$on("sessionInvalidated", () => {
+        sessionSeq += 1;
+        db.sync.cancel();
+        this.email = null;
+        this.userDb = null;
+        this.subscription = null;
+        this.source = null;
+        this.isFree = true;
+      });
+
       this.logout = () => {
+        sessionSeq += 1;
         db.sync.cancel();
 
         this.logoutLoading = true;
@@ -196,10 +216,19 @@ angular
         });
       }
 
+      let signinDialogOpen = false;
+
       this.signin = () => {
-        ngDialog.open({
+        if (signinDialogOpen) return;
+        signinDialogOpen = true;
+        const dialog = ngDialog.open({
           template: signinHtml,
           controller: "signinCtrl as signinCtrl",
+          closeByNavigation: true,
+          preCloseCallback: preventSigninDismissWhileLoading,
+        });
+        $q.when(dialog?.closePromise).finally(() => {
+          signinDialogOpen = false;
         });
       };
 

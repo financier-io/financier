@@ -56,6 +56,17 @@ describe("signup proof worker", () => {
     expect((await rejection).message).toContain("timed out");
     expect(worker.terminate).toHaveBeenCalledOnce();
   });
+
+  it("aborts and terminates the worker immediately when the timeout promise resolves", async () => {
+    let cancel;
+    const cancelPromise = new Promise((resolve) => {
+      cancel = resolve;
+    });
+    const result = solveSignupChallenge(challenge, { timeout: cancelPromise });
+    cancel();
+    await expect(result).rejects.toMatchObject({ name: "AbortError" });
+    expect(worker.terminate).toHaveBeenCalledOnce();
+  });
 });
 
 describe("signup API rollout", () => {

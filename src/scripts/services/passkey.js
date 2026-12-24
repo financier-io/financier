@@ -8,20 +8,10 @@ import {
 } from "@simplewebauthn/browser";
 import { requestSignupProof } from "./signupChallenge.js";
 
-const SIGNAL_TIMEOUT_MS = 2000;
-
-function fireSignalWithTimeout(opts) {
-  let timer;
-  const timeout = new Promise((resolve) => {
-    timer = setTimeout(resolve, SIGNAL_TIMEOUT_MS);
-  });
-
-  return Promise.race([
-    Promise.resolve()
-      .then(() => sendSignal(opts))
-      .catch(() => {}),
-    timeout,
-  ]).finally(() => clearTimeout(timer));
+function fireSignal(opts) {
+  Promise.resolve()
+    .then(() => sendSignal(opts))
+    .catch(() => {});
 }
 
 function syncSignals(
@@ -36,7 +26,7 @@ function syncSignals(
     typeof globalThis.PublicKeyCredential?.signalAllAcceptedCredentials ===
       "function"
   ) {
-    fireSignalWithTimeout({
+    fireSignal({
       signalName: "allAcceptedCredentials",
       rpID: signal.rpId,
       userID: signal.userId,
@@ -50,7 +40,7 @@ function syncSignals(
     typeof globalThis.PublicKeyCredential?.signalCurrentUserDetails ===
       "function"
   ) {
-    fireSignalWithTimeout({
+    fireSignal({
       signalName: "currentUserDetails",
       rpID: signal.rpId,
       userID: signal.userId,
@@ -76,9 +66,11 @@ angular.module("financier").factory("Passkey", ($http, $q) => {
   // (e.g. Conditional UI) can never abort an active prompt or run after close.
   let activeCeremonyId = 0;
   let activeOptionsCancel = null;
+  let pendingSignupChallenge = null;
 
   function cancelPending() {
     activeCeremonyId += 1;
+    pendingSignupChallenge = null;
     if (activeOptionsCancel) {
       const toCancel = activeOptionsCancel;
       activeOptionsCancel = null;
@@ -173,10 +165,16 @@ angular.module("financier").factory("Passkey", ($http, $q) => {
     return bodyPromise
       .then((body) => {
         if (!isCurrent()) return $q.reject(createAbortedError());
-        return $http.post(optionsUrl, body, {
-          headers,
-          timeout: cancelDefer.promise,
-        });
+        return $http
+          .post(optionsUrl, body, {
+            headers,
+            timeout: cancelDefer.promise,
+          })
+          .finally(() => {
+            if (activeOptionsCancel === cancelDefer) {
+              activeOptionsCancel = null;
+            }
+          });
       })
       .then(({ data }) => {
         if (!isCurrent()) return $q.reject(createAbortedError());
@@ -191,6 +189,12 @@ angular.module("financier").factory("Passkey", ($http, $q) => {
         return $http
           .post(verifyUrl, buildVerifyBody(challengeId, response), { headers })
           .then(({ data }) => maybeSync(data, signalOpts));
+      })
+      .catch((err) => {
+        if (activeOptionsCancel === cancelDefer) {
+          activeOptionsCancel = null;
+        }
+        return $q.reject(err);
       });
   }
 
@@ -252,20 +256,88 @@ angular.module("financier").factory("Passkey", ($http, $q) => {
     });
   }
 
+  function completeSignupRegistration(entry, isCurrent) {
+    return $q.when(startRegistration({ optionsJSON: entry.options })).then(
+      (response) => {
+        if (!isCurrent()) return $q.reject(createAbortedError());
+        return $http
+          .post("/manage/users/signup/passkey/complete", {
+            challengeId: entry.challengeId,
+            response,
+          })
+          .then(({ data }) => data);
+      },
+      (err) => {
+        if (isCurrent() && err?.name === "NotAllowedError") {
+          pendingSignupChallenge = entry;
+        }
+        return $q.reject(err);
+      },
+    );
+  }
+
   function signUp(email) {
     const normalized = email.trim().toLowerCase();
-    return runCeremony({
-      prepareOptions: (cancelPromise) =>
-        requestSignupProof($http, normalized, { timeout: cancelPromise }).then(
-          (altcha) => ({
+    const cached =
+      pendingSignupChallenge &&
+      pendingSignupChallenge.email === normalized &&
+      pendingSignupChallenge.expiresAt > Date.now()
+        ? pendingSignupChallenge
+        : null;
+
+    cancelPending();
+    const ceremonyId = ++activeCeremonyId;
+    const isCurrent = () => ceremonyId === activeCeremonyId;
+
+    // Reuse an already-fetched signup challenge if WebKit expired the user
+    // gesture during PoW on the first click, calling startRegistration directly
+    // inside the user's retry click gesture.
+    if (cached) {
+      return completeSignupRegistration(cached, isCurrent);
+    }
+
+    const cancelDefer = $q.defer();
+    activeOptionsCancel = cancelDefer;
+
+    return $q
+      .when(
+        requestSignupProof($http, normalized, { timeout: cancelDefer.promise }),
+      )
+      .then((altcha) => {
+        if (!isCurrent()) return $q.reject(createAbortedError());
+        return $http
+          .post(
+            "/manage/users/signup/passkey/options",
+            {
+              email: normalized,
+              ...(altcha ? { altcha } : {}),
+            },
+            { timeout: cancelDefer.promise },
+          )
+          .finally(() => {
+            if (activeOptionsCancel === cancelDefer) {
+              activeOptionsCancel = null;
+            }
+          });
+      })
+      .then(({ data }) => {
+        if (!isCurrent()) return $q.reject(createAbortedError());
+        return completeSignupRegistration(
+          {
             email: normalized,
-            ...(altcha ? { altcha } : {}),
-          }),
-        ),
-      optionsUrl: "/manage/users/signup/passkey/options",
-      start: (optionsJSON) => startRegistration({ optionsJSON }),
-      verifyUrl: "/manage/users/signup/passkey/complete",
-    });
+            challengeId: data.challengeId,
+            options: data.options,
+            expiresAt: Date.now() + 4 * 60 * 1000,
+          },
+          isCurrent,
+        );
+      })
+      .catch((err) => {
+        if (activeOptionsCancel === cancelDefer) {
+          activeOptionsCancel = null;
+        }
+        return $q.reject(err);
+      });
   }
 
   function completeRecoveryPasskey(token, { name } = {}) {
@@ -308,19 +380,13 @@ angular.module("financier").factory("Passkey", ($http, $q) => {
       );
   }
 
-  function setPassword({
-    newPassword,
-    currentPassword,
-    reauth: proof,
-    stepUpToken,
-  }) {
+  function setPassword({ newPassword, currentPassword, stepUpToken }) {
     return $http
       .put(
         "/manage/users/account/password",
         {
           newPassword,
           ...(currentPassword !== undefined ? { currentPassword } : {}),
-          ...(proof ? { reauth: proof } : {}),
         },
         { headers: stepUpHeaders(stepUpToken) },
       )
@@ -345,7 +411,6 @@ angular.module("financier").factory("Passkey", ($http, $q) => {
     syncSignals,
     signIn,
     getSecurity,
-    reauth,
     stepUpWithPasskey,
     stepUpWithPassword,
     register,

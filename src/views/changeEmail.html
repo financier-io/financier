@@ -1,5 +1,5 @@
 <div class="verify-email" disable-ng-animate>
-  <div>
+  <div class="verify-email__inner">
     <div
       class="verify-email__text verify-email__text--loading"
       ng-if="changeEmailCtrl.loading"
@@ -14,6 +14,7 @@
       {{'EMAIL_CHANGED_MESSAGE' | translate}}
     </div>
     <button
+      type="button"
       ng-if="changeEmailCtrl.changed"
       ng-click="changeEmailCtrl.login()"
       class="verify-email__button"
@@ -24,7 +25,16 @@
     <div class="verify-email__text" ng-if="changeEmailCtrl.error">
       {{'PROBLEM_CHANGING_EMAIL' | translate}}
     </div>
-    <div class="verify-email__subtext" ng-if="changeEmailCtrl.error">
+    <div
+      class="verify-email__subtext"
+      ng-if="changeEmailCtrl.error === 'TOO_MANY_ATTEMPTS'"
+    >
+      {{'TOO_MANY_ACCOUNT_REQUESTS' | translate}}
+    </div>
+    <div
+      class="verify-email__subtext"
+      ng-if="changeEmailCtrl.error && changeEmailCtrl.error !== 'TOO_MANY_ATTEMPTS'"
+    >
       {{'CHANGE_EMAIL_QUESTION_1' | translate}}<br />{{'CHANGE_EMAIL_QUESTION_2'
       | translate}}<br />{{'CHANGE_EMAIL_QUESTION_3' | translate}}
     </div>

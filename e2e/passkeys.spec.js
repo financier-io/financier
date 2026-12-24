@@ -533,11 +533,11 @@ test("first-class Level 2 passkey signup, verification, discoverable sign-in, de
   await expect(page.locator(".ngdialog")).toHaveCount(0);
   expect(registerOptionsStepUpHeader).toBe("e2e-pwd-step-up-token");
   expect(registerVerifyStepUpHeader).toBe("e2e-pwd-step-up-token");
-  await expect(
-    page.locator(".account-settings__banner--success"),
-  ).toContainText("Passkey added.");
   await expect(page.locator(".account-settings__passkey-name")).toContainText(
     "Work Laptop",
+  );
+  await expect(page.locator(".account-settings__banner--success")).toHaveCount(
+    0,
   );
 
   // Also test hybrid Add passkey flow end-to-end: Step 1 existing passkey verification -> Step 2 Add passkey

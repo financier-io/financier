@@ -4,14 +4,9 @@ import confirmDangerActionHtml from "../../views/modal/confirmDangerAction.html?
 import renamePasskeyHtml from "../../views/modal/renamePasskey.html?raw";
 import requestChangeEmailHtml from "../../views/modal/requestChangeEmail.html?raw";
 import deleteAccountHtml from "../../views/modal/deleteAccount.html?raw";
+import { preventDismissWhileLoading as createDismissGuard } from "../utils/dialogDismiss.js";
 
-const USER_DISMISS_VALUES = new Set(["$escape", "$document", "$closeButton"]);
-
-function preventDismissWhileLoading(value) {
-  if (!USER_DISMISS_VALUES.has(value)) return true;
-  const ctrl = this?.data?.("$ngDialogControllerController");
-  return !ctrl?.loading;
-}
+const preventDismissWhileLoading = createDismissGuard();
 
 function mapSecurityErrorKey(err, fallbackKey = "INTERNAL_ERROR", Passkey) {
   const code = err?.data?.errorMessage;
@@ -212,6 +207,7 @@ angular
                     if (modalDestroyed) return;
                     stepUpDone = true;
                     return onConfirm(res.stepUpToken).then((data) => {
+                      this.currentPassword = "";
                       if (!modalDestroyed) {
                         $dialogScope.confirm(data);
                       } else if (!destroyed && onDetachedSuccess) {
@@ -246,6 +242,7 @@ angular
 
               $dialogScope.$on("$destroy", () => {
                 modalDestroyed = true;
+                this.currentPassword = "";
                 Passkey.cancelPending();
               });
             },
@@ -276,7 +273,6 @@ angular
           if (destroyed || !data) return;
           this.hasPassword = Boolean(data.hasPassword);
           this.passkeys = data.passkeys || [];
-          this.successMessage = "PASSKEY_ADDED";
         };
 
         return openDialogConfirm({
@@ -354,6 +350,8 @@ angular
 
                 return Passkey.register({ stepUpToken: this.stepUpToken })
                   .then((data) => {
+                    this.stepUpToken = null;
+                    stepUpExpiresAt = 0;
                     if (!modalDestroyed) {
                       $dialogScope.confirm(data);
                     } else {
@@ -383,6 +381,9 @@ angular
 
               $dialogScope.$on("$destroy", () => {
                 modalDestroyed = true;
+                this.currentPassword = "";
+                this.stepUpToken = null;
+                stepUpExpiresAt = 0;
                 Passkey.cancelPending();
               });
             },
@@ -403,7 +404,6 @@ angular
             return;
           }
           this.passkeys = data.passkeys || [];
-          this.successMessage = "PASSKEY_RENAMED";
         };
 
         return openDialogConfirm({
@@ -486,7 +486,6 @@ angular
           }
           this.hasPassword = Boolean(data.hasPassword);
           this.passkeys = data.passkeys || [];
-          this.successMessage = "PASSKEY_REMOVED";
         };
 
         return openReauthDangerModal({
@@ -554,6 +553,8 @@ angular
 
                 const persist = (payload) =>
                   Passkey.setPassword(payload).then((data) => {
+                    this.currentPassword = "";
+                    this.newPassword = "";
                     if (!data) return;
                     if (!modalDestroyed) {
                       $dialogScope.confirm(data);
@@ -596,6 +597,8 @@ angular
 
               $dialogScope.$on("$destroy", () => {
                 modalDestroyed = true;
+                this.currentPassword = "";
+                this.newPassword = "";
                 Passkey.cancelPending();
               });
             },
@@ -718,6 +721,7 @@ angular
                   .then(({ stepUpToken }) => {
                     if (modalDestroyed) return;
                     return User.deleteAccount({ stepUpToken }).then((res) => {
+                      this.currentPassword = "";
                       if (res?.signal) {
                         Passkey.syncSignals(res.signal, {
                           updateUserDetails: false,
@@ -748,6 +752,7 @@ angular
 
               $dialogScope.$on("$destroy", () => {
                 modalDestroyed = true;
+                this.currentPassword = "";
                 Passkey.cancelPending();
               });
             },

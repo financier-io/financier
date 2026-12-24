@@ -77,7 +77,12 @@
     <div class="signup__footer-container">
       <h2>{{'SIGNUP' | translate}}</h2>
 
-      <form name="signupCtrl.form" ng-submit="signupCtrl.submit()">
+      <form
+        name="signupCtrl.form"
+        ng-submit="signupCtrl.submit()"
+        ng-attr-aria-hidden="{{signupCtrl.success ? 'true' : undefined}}"
+        ng-attr-inert="{{signupCtrl.success ? '' : undefined}}"
+      >
         <div class="signup__footer-row">
           <label>
             {{'YOUR_EMAIL' | translate}}
@@ -86,7 +91,7 @@
               name="email"
               autocomplete="email"
               ng-model="signupCtrl.email"
-              ng-disabled="signupCtrl.loading"
+              ng-disabled="signupCtrl.loading || signupCtrl.success"
               required
               autofocus
             />
@@ -118,7 +123,7 @@
             class="signup__method-tab"
             ng-class="{'signup__method-tab--active': signupCtrl.method === 'password'}"
             ng-attr-aria-pressed="{{signupCtrl.method === 'password'}}"
-            ng-disabled="signupCtrl.loading"
+            ng-disabled="signupCtrl.loading || signupCtrl.success"
             ng-click="signupCtrl.setMethod('password')"
           >
             {{'PASSWORD' | translate}}
@@ -128,7 +133,7 @@
             class="signup__method-tab"
             ng-class="{'signup__method-tab--active': signupCtrl.method === 'passkey'}"
             ng-attr-aria-pressed="{{signupCtrl.method === 'passkey'}}"
-            ng-disabled="signupCtrl.loading"
+            ng-disabled="signupCtrl.loading || signupCtrl.success"
             ng-click="signupCtrl.setMethod('passkey')"
           >
             {{'PASSKEY' | translate}}
@@ -147,13 +152,14 @@
                 name="password"
                 autocomplete="new-password"
                 ng-model="signupCtrl.password"
-                ng-disabled="signupCtrl.loading"
+                ng-disabled="signupCtrl.loading || signupCtrl.success"
+                minlength="6"
                 required
                 ng-minlength="6"
               />
               <div
                 ng-messages="signupCtrl.form.password.$error"
-                ng-if="signupCtrl.form.password.$touched"
+                ng-if="!signupCtrl.success && (signupCtrl.form.password.$touched || signupCtrl.form.$submitted)"
               >
                 <div ng-message="required" class="message">
                   {{'FIELD_REQUIRED' | translate}}
@@ -176,7 +182,7 @@
             type="submit"
             class="signup__button"
             ladda="signupCtrl.loading"
-            ng-disabled="signupCtrl.form.$invalid || signupCtrl.loading"
+            ng-disabled="signupCtrl.form.$invalid || signupCtrl.loading || signupCtrl.success"
           >
             <span
               translate="TRY_FREE_FOR_DAYS"
@@ -191,7 +197,14 @@
 
         <div
           class="signup__footer-note"
+          ng-if="signupCtrl.method !== 'passkey'"
           translate="SIGNUP_FINE_PRINT"
+          translate-compile
+        ></div>
+        <div
+          class="signup__footer-note"
+          ng-if="signupCtrl.method === 'passkey'"
+          translate="SIGNUP_FINE_PRINT_PASSKEY"
           translate-compile
         ></div>
       </form>

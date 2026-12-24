@@ -200,6 +200,7 @@
 // Prevent core/message.scss heightEnter (1.2em + overflow:hidden) from clipping
 // multi-line alerts and status messages on modals and signup.
 .message--main,
+.modal .message,
 .signup .message {
   height: auto;
   overflow: visible;
@@ -312,8 +313,6 @@ reauth-fields {
 }
 
 .reauth-fields__hint {
-  font-size: 0.85em;
-  color: $dark-gray;
   margin: 0.65em 0 0;
 }
 
@@ -321,7 +320,6 @@ reauth-fields {
   display: flex;
   align-items: center;
   gap: 0.4em;
-  font-size: 0.9em;
   margin: 0.25em 0;
 
   input[type="radio"] {

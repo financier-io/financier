@@ -83,4 +83,96 @@ describe("Passkey service", () => {
     $rootScope.$digest();
     expect(supported).toBe(false);
   });
+
+  it("reuses prepared passkey signup challenge on NotAllowedError and clears cache on cancelPending", async () => {
+    const origPKC = window.PublicKeyCredential;
+    const origCreds = navigator.credentials;
+    let createCalls = 0;
+    window.PublicKeyCredential = function PublicKeyCredential() {};
+    Object.defineProperty(navigator, "credentials", {
+      configurable: true,
+      value: {
+        create: vi.fn(() => {
+          createCalls += 1;
+          return Promise.reject(
+            Object.assign(new Error("gesture expired"), {
+              name: "NotAllowedError",
+            }),
+          );
+        }),
+      },
+    });
+
+    const flushAsync = async () => {
+      for (let i = 0; i < 4; i++) {
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        $rootScope.$digest();
+      }
+    };
+
+    try {
+      // First signUp fetches challenge (404 -> skip PoW) and /signup/passkey/options.
+      $httpBackend
+        .expectPOST("/manage/users/signup-challenge", {
+          email: "safari@example.com",
+        })
+        .respond(404);
+      $httpBackend
+        .expectPOST("/manage/users/signup/passkey/options", {
+          email: "safari@example.com",
+        })
+        .respond(200, {
+          challengeId: "signup-c1",
+          options: {
+            challenge: "YWFh",
+            rp: { name: "Financier", id: "localhost" },
+            user: {
+              id: "dXNlcjE",
+              name: "safari@example.com",
+              displayName: "safari@example.com",
+            },
+            pubKeyCredParams: [{ type: "public-key", alg: -7 }],
+          },
+        });
+
+      let firstErr;
+      Passkey.signUp("safari@example.com").catch((e) => {
+        firstErr = e;
+      });
+      $httpBackend.flush();
+      await flushAsync();
+      expect(firstErr?.name).toBe("NotAllowedError");
+      expect(createCalls).toBe(1);
+
+      // Second signUp for the same email reuses cached options with ZERO network calls.
+      let secondErr;
+      Passkey.signUp("safari@example.com").catch((e) => {
+        secondErr = e;
+      });
+      await flushAsync();
+      expect(secondErr?.name).toBe("NotAllowedError");
+      expect(createCalls).toBe(2);
+
+      // cancelPending() clears the cached challenge so a later call fetches fresh options.
+      Passkey.cancelPending();
+      $httpBackend
+        .expectPOST("/manage/users/signup-challenge", {
+          email: "safari@example.com",
+        })
+        .respond(404);
+      $httpBackend
+        .expectPOST("/manage/users/signup/passkey/options", {
+          email: "safari@example.com",
+        })
+        .respond(500);
+      Passkey.signUp("safari@example.com").catch(() => {});
+      $httpBackend.flush();
+    } finally {
+      window.PublicKeyCredential = origPKC;
+      Object.defineProperty(navigator, "credentials", {
+        configurable: true,
+        value: origCreds,
+      });
+    }
+  });
 });
