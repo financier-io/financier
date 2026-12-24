@@ -103,6 +103,10 @@ describe("reauthFields directive", () => {
     });
 
     expect(el.querySelector('[role="radiogroup"]')).not.toBeNull();
+    expect(el.textContent).toContain("Verify with a passkey");
+    expect(el.textContent).toContain(
+      "You'll be asked to confirm with your passkey.",
+    );
     expect(scope.ctrl.form.$invalid).toBe(false);
 
     // Simulate a prior passkey submit marking the form $submitted.
@@ -146,5 +150,35 @@ describe("reauthFields directive", () => {
     expect(scope.ctrl.onMethodChange).toHaveBeenCalledTimes(2);
     expect(el.querySelector('input[name="currentPassword"]')).toBeNull();
     expect(scope.ctrl.form.$invalid).toBe(false);
+  });
+
+  it("supports custom passkey radio and hint translation keys", () => {
+    scope = $rootScope.$new();
+    scope.ctrl = {
+      hasPassword: true,
+      canUsePasskey: true,
+      method: "passkey",
+      currentPassword: "",
+      loading: false,
+    };
+    element = $compile(`
+      <form name="ctrl.form">
+        <reauth-fields
+          has-password="ctrl.hasPassword"
+          can-use-passkey="ctrl.canUsePasskey"
+          passkey-radio-key="VERIFY_WITH_EXISTING_PASSKEY"
+          passkey-hint-key="ADD_PASSKEY_EXISTING_PASSKEY_HINT"
+          method="ctrl.method"
+          current-password="ctrl.currentPassword"
+          disabled="ctrl.loading"
+          form="ctrl.form"
+        ></reauth-fields>
+      </form>
+    `)(scope);
+    scope.$digest();
+    expect(element[0].textContent).toContain("Verify with an existing passkey");
+    expect(element[0].textContent).toContain(
+      "You'll confirm with an existing passkey first, then create your new passkey.",
+    );
   });
 });

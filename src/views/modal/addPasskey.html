@@ -1,0 +1,75 @@
+<h2>{{'ADD_PASSKEY' | translate}}</h2>
+
+<form
+  name="addPasskeyCtrl.form"
+  ng-submit="addPasskeyCtrl.verifyIdentity()"
+  ng-if="!addPasskeyCtrl.stepUpToken"
+>
+  <p>{{'ADD_PASSKEY_STEP1_DESCRIPTION' | translate}}</p>
+
+  <reauth-fields
+    has-password="addPasskeyCtrl.hasPassword"
+    can-use-passkey="addPasskeyCtrl.canUsePasskey"
+    passkey-radio-key="VERIFY_WITH_EXISTING_PASSKEY"
+    passkey-hint-key="ADD_PASSKEY_EXISTING_PASSKEY_HINT"
+    autofocus-password="true"
+    method="addPasskeyCtrl.method"
+    current-password="addPasskeyCtrl.currentPassword"
+    disabled="addPasskeyCtrl.loading"
+    form="addPasskeyCtrl.form"
+    on-method-change="addPasskeyCtrl.error = null"
+  ></reauth-fields>
+
+  <div class="message message--main" role="alert" ng-if="addPasskeyCtrl.error">
+    {{addPasskeyCtrl.error | translate}}
+  </div>
+
+  <footer>
+    <button
+      type="submit"
+      class="primary"
+      autofocus
+      ladda="addPasskeyCtrl.loading"
+      ng-disabled="addPasskeyCtrl.form.$invalid || addPasskeyCtrl.loading"
+    >
+      {{'CONTINUE' | translate}}
+    </button>
+    <button
+      type="button"
+      ng-disabled="addPasskeyCtrl.loading"
+      ng-click="closeThisDialog()"
+    >
+      {{'CANCEL' | translate}}
+    </button>
+  </footer>
+</form>
+
+<div ng-if="addPasskeyCtrl.stepUpToken">
+  <p class="message--main message--success" role="status" aria-live="polite">
+    {{'ADD_PASSKEY_STEP2_DESCRIPTION' | translate}}
+  </p>
+
+  <div class="message message--main" role="alert" ng-if="addPasskeyCtrl.error">
+    {{addPasskeyCtrl.error | translate}}
+  </div>
+
+  <footer>
+    <button
+      type="button"
+      class="primary"
+      autofocus
+      ladda="addPasskeyCtrl.loading"
+      ng-disabled="addPasskeyCtrl.loading"
+      ng-click="addPasskeyCtrl.createPasskey()"
+    >
+      {{'CREATE_PASSKEY' | translate}}
+    </button>
+    <button
+      type="button"
+      ng-disabled="addPasskeyCtrl.loading"
+      ng-click="closeThisDialog()"
+    >
+      {{'CANCEL' | translate}}
+    </button>
+  </footer>
+</div>

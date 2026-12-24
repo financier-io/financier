@@ -1,4 +1,4 @@
-import confirmPasswordStepUpHtml from "../../views/modal/confirmPasswordStepUp.html?raw";
+import addPasskeyHtml from "../../views/modal/addPasskey.html?raw";
 import changePasswordHtml from "../../views/modal/changePassword.html?raw";
 import confirmDangerActionHtml from "../../views/modal/confirmDangerAction.html?raw";
 import renamePasskeyHtml from "../../views/modal/renamePasskey.html?raw";
@@ -49,11 +49,9 @@ angular
       this.successMessage = null;
       this.hasPassword = true;
       this.passkeys = [];
-      this.addingPasskey = false;
 
       let destroyed = false;
       let modalOpen = false;
-      let stepUpCache = null;
       let loadSeq = 0;
 
       const scrollToFeedback = () => {
@@ -75,22 +73,6 @@ angular
       const resetFeedback = () => {
         this.error = null;
         this.successMessage = null;
-      };
-
-      const clearStepUpCache = () => {
-        stepUpCache = null;
-      };
-
-      const hasValidStepUp = () =>
-        Boolean(stepUpCache && Date.now() < stepUpCache.expiresAt);
-
-      const cacheStepUp = (res) => {
-        const ttlMs = Math.max(((res.expiresIn || 300) - 10) * 1000, 10000);
-        stepUpCache = {
-          token: res.stepUpToken,
-          method: res.method,
-          expiresAt: Date.now() + ttlMs,
-        };
       };
 
       const canUsePasskey = () =>
@@ -144,18 +126,7 @@ angular
         return true;
       };
 
-      const handleError = (err, fallbackKey = "INTERNAL_ERROR") => {
-        const code = err?.data?.errorMessage;
-        if (code === "stepUpRequired") {
-          clearStepUpCache();
-          this.error = "STEP_UP_EXPIRED";
-        } else {
-          this.error = mapSecurityErrorKey(err, fallbackKey, Passkey);
-        }
-        scrollToFeedback();
-      };
-
-      this.isBusy = () => Boolean(this.addingPasskey || hasOpenModal());
+      this.isBusy = () => hasOpenModal();
 
       const loadSecurity = ({ preserveFeedback = false } = {}) => {
         const seq = ++loadSeq;
@@ -180,54 +151,6 @@ angular
       };
 
       this.retryLoad = () => loadSecurity();
-
-      const openPasswordStepUpModal = () =>
-        openDialogConfirm({
-          template: confirmPasswordStepUpHtml,
-          controllerAs: "stepUpCtrl",
-          closeByNavigation: true,
-          controller: [
-            "$scope",
-            function ($dialogScope) {
-              let modalDestroyed = false;
-              this.password = "";
-              this.loading = false;
-              this.error = null;
-
-              this.submit = () => {
-                if (this.loading || !this.password) return;
-                this.loading = true;
-                this.error = null;
-
-                return Passkey.stepUpWithPassword(this.password)
-                  .then((res) => {
-                    if (!modalDestroyed) {
-                      $dialogScope.confirm(res);
-                    }
-                  })
-                  .catch((err) => {
-                    if (!modalDestroyed) {
-                      this.error = mapSecurityErrorKey(
-                        err,
-                        "INTERNAL_ERROR",
-                        Passkey,
-                      );
-                    }
-                  })
-                  .finally(() => {
-                    if (!modalDestroyed) this.loading = false;
-                  });
-              };
-
-              $dialogScope.$on("$destroy", () => {
-                modalDestroyed = true;
-              });
-            },
-          ],
-        }).then((res) => {
-          cacheStepUp(res);
-          return res;
-        });
 
       // Open a native danger confirmation modal with unified reauth inside the
       // same dialog. The modal stays open (spinning its submit button) until
@@ -289,7 +212,6 @@ angular
                     if (modalDestroyed) return;
                     stepUpDone = true;
                     return onConfirm(res.stepUpToken).then((data) => {
-                      clearStepUpCache();
                       if (!modalDestroyed) {
                         $dialogScope.confirm(data);
                       } else if (!destroyed && onDetachedSuccess) {
@@ -331,84 +253,141 @@ angular
         });
       };
 
-      // Step-up flow for Add passkey (which runs a WebAuthn registration
-      // ceremony itself, so caching the step-up token enables 1-click Safari
-      // retry if WebKit drops transient activation after step-up).
+      // Two-step native Add passkey modal:
+      // Step 1 confirms identity with an existing passkey or current password.
+      // Step 2 gives Passkey.register() a fresh click gesture (reliable on
+      // Safari/iOS WebKit) and makes it unmistakable which passkey prompt is
+      // verifying vs enrolling.
       this.addPasskey = () => {
         if (this.isBusy()) return;
         resetFeedback();
 
-        const runRegister = (stepUpToken, freshStepUp) => {
-          this.error = null;
-          this.addingPasskey = true;
-          return $q
-            .when(
-              Passkey.register({ stepUpToken })
-                .then((data) => {
-                  if (destroyed) return;
-                  this.hasPassword = Boolean(data.hasPassword);
-                  this.passkeys = data.passkeys || [];
-                  this.successMessage = "PASSKEY_ADDED";
-                })
-                .catch((err) => {
-                  if (destroyed) return;
-                  if (Passkey.isUserCanceledError(err)) {
-                    if (freshStepUp && hasValidStepUp()) {
-                      this.successMessage = "STEP_UP_READY_CREATE_PASSKEY";
-                    }
-                    return;
-                  }
-                  handleError(err, "PASSKEY_ADD_ERROR");
-                }),
-            )
-            .finally(() => {
-              if (!destroyed) this.addingPasskey = false;
-            });
+        if (!this.passkeySupported) {
+          this.error = "PASSKEYS_NOT_SUPPORTED";
+          scrollToFeedback();
+          return;
+        }
+        if (!ensureCanReauth()) return;
+
+        const hasPassword = this.hasPassword;
+        const passkeyAvailable = canUsePasskey();
+
+        const applyAddPasskey = (data) => {
+          if (destroyed || !data) return;
+          this.hasPassword = Boolean(data.hasPassword);
+          this.passkeys = data.passkeys || [];
+          this.successMessage = "PASSKEY_ADDED";
         };
 
-        const fallbackToPasswordModal = () =>
-          openPasswordStepUpModal().then(
-            (res) =>
-              destroyed ? undefined : runRegister(res.stepUpToken, true),
-            () => {},
-          );
+        return openDialogConfirm({
+          template: addPasskeyHtml,
+          controllerAs: "addPasskeyCtrl",
+          closeByNavigation: true,
+          controller: [
+            "$scope",
+            function ($dialogScope) {
+              let modalDestroyed = false;
+              let stepUpExpiresAt = 0;
 
-        if (hasValidStepUp()) {
-          return runRegister(stepUpCache.token, false);
-        }
+              this.hasPassword = hasPassword;
+              this.canUsePasskey = passkeyAvailable;
+              this.method =
+                !hasPassword || passkeyAvailable ? "passkey" : "current";
+              this.currentPassword = "";
+              this.stepUpToken = null;
+              this.loading = false;
+              this.error = null;
 
-        if (!this.hasPassword || canUsePasskey()) {
-          if (!ensureCanReauth({ requirePasskey: !this.hasPassword })) {
-            return $q.when();
-          }
+              this.verifyIdentity = () => {
+                if (this.loading || this.stepUpToken) return;
+                const usePasskey = !hasPassword || this.method === "passkey";
+                if (!usePasskey && !this.currentPassword) return;
 
-          this.addingPasskey = true;
-          return Passkey.stepUpWithPasskey().then(
-            (res) => {
-              if (destroyed) return;
-              cacheStepUp(res);
-              // Keep addingPasskey continuously true across step-up + register.
-              return runRegister(res.stepUpToken, true);
+                this.loading = true;
+                this.error = null;
+
+                const stepUpPromise = usePasskey
+                  ? Passkey.stepUpWithPasskey()
+                  : Passkey.stepUpWithPassword(this.currentPassword);
+
+                return stepUpPromise
+                  .then((res) => {
+                    if (modalDestroyed) return;
+                    if (!res?.stepUpToken) {
+                      this.error = "PASSKEY_ADD_ERROR";
+                      return;
+                    }
+                    const ttlMs = Math.max(
+                      ((res.expiresIn || 300) - 10) * 1000,
+                      10000,
+                    );
+                    this.stepUpToken = res.stepUpToken;
+                    stepUpExpiresAt = Date.now() + ttlMs;
+                    this.currentPassword = "";
+                  })
+                  .catch((err) => {
+                    if (modalDestroyed || Passkey.isUserCanceledError(err)) {
+                      return;
+                    }
+                    this.error = mapSecurityErrorKey(
+                      err,
+                      "PASSKEY_ADD_ERROR",
+                      Passkey,
+                    );
+                  })
+                  .finally(() => {
+                    if (!modalDestroyed) this.loading = false;
+                  });
+              };
+
+              this.createPasskey = () => {
+                if (this.loading || !this.stepUpToken) return;
+                if (Date.now() >= stepUpExpiresAt) {
+                  this.stepUpToken = null;
+                  stepUpExpiresAt = 0;
+                  this.error = "STEP_UP_EXPIRED";
+                  return;
+                }
+
+                this.loading = true;
+                this.error = null;
+
+                return Passkey.register({ stepUpToken: this.stepUpToken })
+                  .then((data) => {
+                    if (!modalDestroyed) {
+                      $dialogScope.confirm(data);
+                    } else {
+                      applyAddPasskey(data);
+                    }
+                  })
+                  .catch((err) => {
+                    if (modalDestroyed || Passkey.isUserCanceledError(err)) {
+                      return;
+                    }
+                    if (err?.data?.errorMessage === "stepUpRequired") {
+                      this.stepUpToken = null;
+                      stepUpExpiresAt = 0;
+                      this.error = "STEP_UP_EXPIRED";
+                      return;
+                    }
+                    this.error = mapSecurityErrorKey(
+                      err,
+                      "PASSKEY_ADD_ERROR",
+                      Passkey,
+                    );
+                  })
+                  .finally(() => {
+                    if (!modalDestroyed) this.loading = false;
+                  });
+              };
+
+              $dialogScope.$on("$destroy", () => {
+                modalDestroyed = true;
+                Passkey.cancelPending();
+              });
             },
-            (err) => {
-              if (destroyed) return;
-              this.addingPasskey = false;
-              if (Passkey.isUserCanceledError(err)) {
-                if (this.hasPassword) return fallbackToPasswordModal();
-                return;
-              }
-              handleError(err, "PASSKEY_ADD_ERROR");
-              const isRateLimited =
-                err?.status === 429 ||
-                err?.data?.errorMessage === "accountLocked";
-              if (this.hasPassword && !isRateLimited) {
-                return fallbackToPasswordModal();
-              }
-            },
-          );
-        }
-
-        return fallbackToPasswordModal();
+          ],
+        }).then(applyAddPasskey, () => {});
       };
 
       this.openRenameModal = (passkey) => {
@@ -575,7 +554,6 @@ angular
 
                 const persist = (payload) =>
                   Passkey.setPassword(payload).then((data) => {
-                    clearStepUpCache();
                     if (!data) return;
                     if (!modalDestroyed) {
                       $dialogScope.confirm(data);
@@ -740,7 +718,6 @@ angular
                   .then(({ stepUpToken }) => {
                     if (modalDestroyed) return;
                     return User.deleteAccount({ stepUpToken }).then((res) => {
-                      clearStepUpCache();
                       if (res?.signal) {
                         Passkey.syncSignals(res.signal, {
                           updateUserDetails: false,
@@ -783,7 +760,6 @@ angular
         const normalized = email || null;
         if (normalized === lastEmail) return;
         lastEmail = normalized;
-        clearStepUpCache();
         if (normalized) {
           loadSecurity();
         } else {

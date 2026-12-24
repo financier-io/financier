@@ -55,7 +55,9 @@ describe("signup form failure recovery", () => {
     expect(controller.loading).toBe(false);
     expect(controller.serverError).toBe(message);
     expect(controller.form.$valid).toBe(true);
-    expect(element[0].querySelector("form button").disabled).toBe(false);
+    expect(
+      element[0].querySelector("form button.signup__button").disabled,
+    ).toBe(false);
 
     submit();
     expect(User.create).toHaveBeenCalledTimes(2);
@@ -73,11 +75,15 @@ describe("signup form failure recovery", () => {
       pending[0].reject({ data: { errorMessage: "existingEmail" } }),
     );
     expect(controller.form.email.$error.duplicate).toBe(true);
-    expect(element[0].querySelector("form button").disabled).toBe(true);
+    expect(
+      element[0].querySelector("form button.signup__button").disabled,
+    ).toBe(true);
     controller.email = "different@example.com";
     scope.$digest();
     expect(controller.form.$valid).toBe(true);
-    expect(element[0].querySelector("form button").disabled).toBe(false);
+    expect(
+      element[0].querySelector("form button.signup__button").disabled,
+    ).toBe(false);
   });
 
   it("signs up directly with a passkey using only an email and marks email dirty if clicked empty", () => {
@@ -100,10 +106,37 @@ describe("signup form failure recovery", () => {
     const pkEl = $compile(`<div>${template}</div>`)(pkScope);
     pkScope.$digest();
 
+    // Passkey signup option appears before the password field and clearly states no password is needed.
+    const passkeyBtn = pkEl[0].querySelector(".signin__passkey-button");
+    const passwordInput = pkEl[0].querySelector('input[name="password"]');
+    expect(
+      passkeyBtn.compareDocumentPosition(passwordInput) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(pkEl[0].querySelector(".signup__passkey-hint")).not.toBeNull();
+
     // Clicking "Sign up with a passkey" with no email shows email validation instead of failing silently.
     pkCtrl.signupWithPasskey();
     expect(PasskeyMock.signUp).not.toHaveBeenCalled();
     expect(pkCtrl.form.email.$dirty).toBe(true);
+
+    // Passkey signup error renders inside the passkey section (even if password field changed mid-flight).
+    const failDefer = $q.defer();
+    PasskeyMock.signUp.mockReturnValueOnce(failDefer.promise);
+    pkCtrl.email = "passkey@example.com";
+    pkScope.$digest();
+    pkCtrl.signupWithPasskey();
+    pkCtrl.password = "autofilled-while-prompt-open";
+    pkScope.$digest();
+    pkScope.$apply(() => failDefer.reject({ status: 500 }));
+    expect(pkCtrl.serverError).toBe("PASSKEY_SETUP_ERROR");
+    expect(pkCtrl.serverErrorSource).toBe("passkey");
+    expect(
+      pkEl[0].querySelector('.signup__passkey-section [role="alert"]'),
+    ).not.toBeNull();
+    expect(
+      pkEl[0].querySelector('.signup__footer-row [role="alert"]'),
+    ).toBeNull();
 
     // Filling only email (no password) creates passkey immediately right on /signup.
     pkCtrl.email = "passkey@example.com";
