@@ -373,7 +373,6 @@
   "RECOVERY_PASSWORD_TITLE": "Set a new password",
   "RECOVERY_PASSKEY_TITLE": "Add a new passkey",
   "RECOVERY_PASSKEY_FOOTNOTE": "Clears any previous password and signs out other devices.",
-  "SIGNUP_WITH_PASSKEY": "Sign up with a passkey",
   "REMOVE_PASSKEY_TITLE": "Remove passkey",
   "REMOVE_PASSKEY_CONFIRM_MESSAGE": "Are you sure you want to remove \"{{name}}\"?",
   "REMOVE_PASSWORD_TITLE": "Remove password",
@@ -383,9 +382,9 @@
   "PASSKEY_NAME": "Passkey name",
   "VERIFY_WITH_EXISTING_PASSKEY": "Verify with an existing passkey",
   "ADD_PASSKEY_STEP1_DESCRIPTION": "To add a new passkey, first confirm your identity.",
-  "ADD_PASSKEY_EXISTING_PASSKEY_HINT": "You'll confirm with an existing passkey first, then create your new passkey.",
-  "ADD_PASSKEY_STEP2_DESCRIPTION": "Identity confirmed. You're ready to create your new passkey.",
-  "CREATE_PASSKEY": "Create passkey",
-  "SIGNUP_PASSKEY_NO_PASSWORD": "No password needed.",
-  "OR_SIGNUP_WITH_PASSWORD": "or with a password"
+  "ADD_PASSKEY_EXISTING_PASSKEY_HINT": "You'll confirm with an existing passkey first, then add your new passkey.",
+  "ADD_PASSKEY_STEP2_DESCRIPTION": "Identity confirmed. You're ready to add your new passkey.",
+  "PASSKEY": "Passkey",
+  "SIGNUP_METHOD": "Sign-in method",
+  "SIGNUP_PASSKEY_NOTE": "No password needed. You'll create a passkey to sign in."
 }

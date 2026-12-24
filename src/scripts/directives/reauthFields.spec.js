@@ -178,7 +178,7 @@ describe("reauthFields directive", () => {
     scope.$digest();
     expect(element[0].textContent).toContain("Verify with an existing passkey");
     expect(element[0].textContent).toContain(
-      "You'll confirm with an existing passkey first, then create your new passkey.",
+      "You'll confirm with an existing passkey first, then add your new passkey.",
     );
   });
 });

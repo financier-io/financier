@@ -373,7 +373,6 @@
   "RECOVERY_PASSWORD_TITLE": "Estableix una contrasenya nova",
   "RECOVERY_PASSKEY_TITLE": "Afegeix una clau d'accés nova",
   "RECOVERY_PASSKEY_FOOTNOTE": "Elimina qualsevol contrasenya anterior i tanca la sessió en altres dispositius.",
-  "SIGNUP_WITH_PASSKEY": "Registra't amb una clau d'accés",
   "REMOVE_PASSKEY_TITLE": "Elimina la clau d'accés",
   "REMOVE_PASSKEY_CONFIRM_MESSAGE": "Segur que vols eliminar \"{{name}}\"?",
   "REMOVE_PASSWORD_TITLE": "Elimina la contrasenya",
@@ -383,9 +382,9 @@
   "PASSKEY_NAME": "Nom de la clau d'accés",
   "VERIFY_WITH_EXISTING_PASSKEY": "Verificar amb una clau d'accés existent",
   "ADD_PASSKEY_STEP1_DESCRIPTION": "Per afegir una clau d'accés nova, primer confirma la teva identitat.",
-  "ADD_PASSKEY_EXISTING_PASSKEY_HINT": "Primer confirmaràs amb una clau d'accés existent i després crearàs la nova.",
-  "ADD_PASSKEY_STEP2_DESCRIPTION": "Identitat confirmada. Ja pots crear la nova clau d'accés.",
-  "CREATE_PASSKEY": "Crea una clau d'accés",
-  "SIGNUP_PASSKEY_NO_PASSWORD": "No cal contrasenya.",
-  "OR_SIGNUP_WITH_PASSWORD": "o amb contrasenya"
+  "ADD_PASSKEY_EXISTING_PASSKEY_HINT": "Primer confirmaràs amb una clau d'accés existent i després afegiràs la nova.",
+  "ADD_PASSKEY_STEP2_DESCRIPTION": "Identitat confirmada. Ja pots afegir la nova clau d'accés.",
+  "PASSKEY": "Clau d'accés",
+  "SIGNUP_METHOD": "Mètode d'inici de sessió",
+  "SIGNUP_PASSKEY_NOTE": "No cal contrasenya. Crearàs una clau d'accés per iniciar sessió."
 }

@@ -373,7 +373,6 @@
   "RECOVERY_PASSWORD_TITLE": "Задать новый пароль",
   "RECOVERY_PASSKEY_TITLE": "Добавить новый ключ доступа",
   "RECOVERY_PASSKEY_FOOTNOTE": "Удалит прежний пароль и завершит сеансы на других устройствах.",
-  "SIGNUP_WITH_PASSKEY": "Зарегистрироваться с ключом доступа",
   "REMOVE_PASSKEY_TITLE": "Удалить ключ доступа",
   "REMOVE_PASSKEY_CONFIRM_MESSAGE": "Вы уверены, что хотите удалить \"{{name}}\"?",
   "REMOVE_PASSWORD_TITLE": "Удалить пароль",
@@ -383,9 +382,9 @@
   "PASSKEY_NAME": "Название ключа доступа",
   "VERIFY_WITH_EXISTING_PASSKEY": "Подтвердить существующим ключом доступа",
   "ADD_PASSKEY_STEP1_DESCRIPTION": "Чтобы добавить новый ключ доступа, сначала подтвердите личность.",
-  "ADD_PASSKEY_EXISTING_PASSKEY_HINT": "Сначала нужно подтвердить личность существующим ключом, а затем создать новый.",
-  "ADD_PASSKEY_STEP2_DESCRIPTION": "Личность подтверждена. Теперь можно создать новый ключ доступа.",
-  "CREATE_PASSKEY": "Создать ключ доступа",
-  "SIGNUP_PASSKEY_NO_PASSWORD": "Пароль не требуется.",
-  "OR_SIGNUP_WITH_PASSWORD": "или с паролем"
+  "ADD_PASSKEY_EXISTING_PASSKEY_HINT": "Сначала нужно подтвердить личность существующим ключом, а затем добавить новый.",
+  "ADD_PASSKEY_STEP2_DESCRIPTION": "Личность подтверждена. Теперь можно добавить новый ключ доступа.",
+  "PASSKEY": "Ключ доступа",
+  "SIGNUP_METHOD": "Способ входа",
+  "SIGNUP_PASSKEY_NOTE": "Пароль не требуется. Вы создадите ключ доступа для входа."
 }

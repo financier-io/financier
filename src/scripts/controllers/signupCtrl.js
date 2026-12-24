@@ -2,62 +2,46 @@ angular
   .module("financier")
   .controller("signupCtrl", function ($scope, User, Passkey) {
     this.passkeySupported = Passkey.isSupported();
+    this.method = "password";
     this.loading = false;
-    this.passkeyLoading = false;
 
     let destroyed = false;
 
-    const handleSignupError = (
-      e,
-      fallbackKey = "INTERNAL_ERROR",
-      source = "password",
-    ) => {
+    const handleSignupError = (e, fallbackKey = "INTERNAL_ERROR") => {
       if (e?.data?.errorMessage === "existingEmail") {
         if (this.form?.email) {
           this.form.email.$setDirty();
           this.form.email.$setTouched();
           this.form.email.$setValidity("duplicate", false);
         }
+      } else if (Passkey.isAlreadyRegisteredError(e)) {
+        this.serverError = "PASSKEY_ALREADY_REGISTERED";
+      } else if (Passkey.isUnsupportedAuthenticatorError(e)) {
+        this.serverError = "PASSKEY_AUTHENTICATOR_UNSUPPORTED";
+      } else if (e?.status === 429) {
+        this.serverError = "TOO_MANY_ACCOUNT_REQUESTS";
       } else {
-        this.serverErrorSource = source;
-        if (Passkey.isAlreadyRegisteredError(e)) {
-          this.serverError = "PASSKEY_ALREADY_REGISTERED";
-        } else if (Passkey.isUnsupportedAuthenticatorError(e)) {
-          this.serverError = "PASSKEY_AUTHENTICATOR_UNSUPPORTED";
-        } else if (e?.status === 429) {
-          this.serverError = "TOO_MANY_ACCOUNT_REQUESTS";
-        } else {
-          this.serverError = fallbackKey;
-        }
+        this.serverError = fallbackKey;
       }
     };
 
-    this.submit = (email, password) => {
-      if (this.loading || this.passkeyLoading) return;
+    this.setMethod = (method) => {
+      if (this.loading || this.method === method) return;
+      if (method !== "password" && method !== "passkey") return;
+      if (method === "passkey" && !this.passkeySupported) return;
+      this.method = method;
       this.serverError = null;
-      this.serverErrorSource = null;
-      this.loading = true;
-
-      User.create(email, password)
-        .then(() => {
-          if (destroyed) return;
-          this.success = true;
-          document.activeElement?.blur?.();
-        })
-        .catch((e) => {
-          if (!destroyed) handleSignupError(e, "INTERNAL_ERROR", "password");
-        })
-        .finally(() => {
-          if (!destroyed) this.loading = false;
-        });
+      if (!this.email && this.form?.email?.$pristine) {
+        this.form.email.$setUntouched();
+      }
+      if (method === "passkey") {
+        this.password = "";
+      }
     };
 
-    this.signupWithPasskey = () => {
-      if (this.loading || this.passkeyLoading) return;
-      this.serverError = null;
-      this.serverErrorSource = null;
-
-      if (!this.email || this.form?.email?.$invalid) {
+    this.submit = () => {
+      if (this.loading) return;
+      if (!this.email || this.form?.$invalid) {
         if (this.form?.email) {
           this.form.email.$setDirty();
           this.form.email.$setTouched();
@@ -65,20 +49,37 @@ angular
         return;
       }
 
-      this.passkeyLoading = true;
+      this.serverError = null;
+      this.loading = true;
 
-      Passkey.signUp(this.email)
+      if (this.method === "passkey") {
+        Passkey.signUp(this.email)
+          .then(() => {
+            if (destroyed) return;
+            this.success = true;
+            document.activeElement?.blur?.();
+          })
+          .catch((e) => {
+            if (destroyed || Passkey.isUserCanceledError(e)) return;
+            handleSignupError(e, "PASSKEY_SETUP_ERROR");
+          })
+          .finally(() => {
+            if (!destroyed) this.loading = false;
+          });
+        return;
+      }
+
+      User.create(this.email, this.password)
         .then(() => {
           if (destroyed) return;
           this.success = true;
           document.activeElement?.blur?.();
         })
         .catch((e) => {
-          if (destroyed || Passkey.isUserCanceledError(e)) return;
-          handleSignupError(e, "PASSKEY_SETUP_ERROR", "passkey");
+          if (!destroyed) handleSignupError(e);
         })
         .finally(() => {
-          if (!destroyed) this.passkeyLoading = false;
+          if (!destroyed) this.loading = false;
         });
     };
 
@@ -95,7 +96,6 @@ angular
       () => `${this.email}${this.password}`,
       () => {
         this.serverError = null;
-        this.serverErrorSource = null;
       },
     );
 

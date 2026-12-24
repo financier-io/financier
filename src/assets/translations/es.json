@@ -373,7 +373,6 @@
   "RECOVERY_PASSWORD_TITLE": "Establecer una nueva contraseña",
   "RECOVERY_PASSKEY_TITLE": "Añadir una nueva clave de acceso",
   "RECOVERY_PASSKEY_FOOTNOTE": "Elimina cualquier contraseña anterior y cierra sesión en otros dispositivos.",
-  "SIGNUP_WITH_PASSKEY": "Registrarse con una clave de acceso",
   "REMOVE_PASSKEY_TITLE": "Eliminar clave de acceso",
   "REMOVE_PASSKEY_CONFIRM_MESSAGE": "¿Seguro que quieres eliminar \"{{name}}\"?",
   "REMOVE_PASSWORD_TITLE": "Eliminar contraseña",
@@ -383,9 +382,9 @@
   "PASSKEY_NAME": "Nombre de la clave de acceso",
   "VERIFY_WITH_EXISTING_PASSKEY": "Verificar con una clave de acceso existente",
   "ADD_PASSKEY_STEP1_DESCRIPTION": "Para añadir una nueva clave de acceso, primero confirma tu identidad.",
-  "ADD_PASSKEY_EXISTING_PASSKEY_HINT": "Primero confirmarás con una clave de acceso existente y luego crearás la nueva.",
-  "ADD_PASSKEY_STEP2_DESCRIPTION": "Identidad confirmada. Ya puedes crear tu nueva clave de acceso.",
-  "CREATE_PASSKEY": "Crear clave de acceso",
-  "SIGNUP_PASSKEY_NO_PASSWORD": "No necesitas contraseña.",
-  "OR_SIGNUP_WITH_PASSWORD": "o con contraseña"
+  "ADD_PASSKEY_EXISTING_PASSKEY_HINT": "Primero confirmarás con una clave de acceso existente y luego añadirás la nueva.",
+  "ADD_PASSKEY_STEP2_DESCRIPTION": "Identidad confirmada. Ya puedes añadir tu nueva clave de acceso.",
+  "PASSKEY": "Clave de acceso",
+  "SIGNUP_METHOD": "Método de inicio de sesión",
+  "SIGNUP_PASSKEY_NOTE": "No necesitas contraseña. Crearás una clave de acceso para iniciar sesión."
 }

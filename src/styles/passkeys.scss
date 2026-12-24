@@ -50,19 +50,55 @@
   }
 }
 
-.signup__passkey-section {
-  margin: 0.75em 0 1em;
+.signup__method-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  border: 1px solid #ddd;
+  margin-bottom: 1em;
 }
 
-.signup__passkey-hint {
-  margin: 0.4em 0 0;
-  font-size: 0.8em;
+.signup__method-tab {
+  border: 0;
+  background: #fafafa;
   color: $dark-gray;
-  text-align: center;
+  padding: 0.5em 0.6em;
+  font-size: 0.9rem;
+  transition:
+    background-color 140ms ease,
+    color 140ms ease;
+
+  & + & {
+    border-left: 1px solid #ddd;
+  }
+
+  &:hover:not(:disabled):not(&--active) {
+    background: #f0f0f0;
+  }
+
+  &:focus-visible {
+    position: relative;
+    z-index: 1;
+  }
+
+  &--active {
+    background: $primary;
+    color: $white;
+    font-weight: 700;
+  }
+
+  &:disabled {
+    opacity: 0.65;
+    cursor: default;
+  }
 }
 
-.signup__password-divider {
-  margin: 1em 0 0;
+.signup__passkey-note {
+  margin: 0 0 1em;
+  padding: 0.55em 0.75em;
+  font-size: 0.88rem;
+  color: $dark-gray;
+  background: rgba($primary, 0.08);
+  border-left: 3px solid $primary;
 }
 
 .verify-email__field-error {

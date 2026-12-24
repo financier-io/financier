@@ -373,7 +373,6 @@
   "RECOVERY_PASSWORD_TITLE": "Neues Passwort festlegen",
   "RECOVERY_PASSKEY_TITLE": "Neuen Passkey hinzufügen",
   "RECOVERY_PASSKEY_FOOTNOTE": "Entfernt ein früheres Passwort und meldet andere Geräte ab.",
-  "SIGNUP_WITH_PASSKEY": "Mit Passkey registrieren",
   "REMOVE_PASSKEY_TITLE": "Passkey entfernen",
   "REMOVE_PASSKEY_CONFIRM_MESSAGE": "Möchtest du \"{{name}}\" wirklich entfernen?",
   "REMOVE_PASSWORD_TITLE": "Passwort entfernen",
@@ -383,9 +382,9 @@
   "PASSKEY_NAME": "Passkey-Name",
   "VERIFY_WITH_EXISTING_PASSKEY": "Mit vorhandenem Passkey bestätigen",
   "ADD_PASSKEY_STEP1_DESCRIPTION": "Bestätige zuerst deine Identität, um einen neuen Passkey hinzuzufügen.",
-  "ADD_PASSKEY_EXISTING_PASSKEY_HINT": "Du bestätigst zuerst mit einem vorhandenen Passkey und erstellst dann deinen neuen Passkey.",
-  "ADD_PASSKEY_STEP2_DESCRIPTION": "Identität bestätigt. Du kannst jetzt deinen neuen Passkey erstellen.",
-  "CREATE_PASSKEY": "Passkey erstellen",
-  "SIGNUP_PASSKEY_NO_PASSWORD": "Kein Passwort erforderlich.",
-  "OR_SIGNUP_WITH_PASSWORD": "oder mit Passwort"
+  "ADD_PASSKEY_EXISTING_PASSKEY_HINT": "Du bestätigst zuerst mit einem vorhandenen Passkey und fügst dann deinen neuen Passkey hinzu.",
+  "ADD_PASSKEY_STEP2_DESCRIPTION": "Identität bestätigt. Du kannst jetzt deinen neuen Passkey hinzufügen.",
+  "PASSKEY": "Passkey",
+  "SIGNUP_METHOD": "Anmeldemethode",
+  "SIGNUP_PASSKEY_NOTE": "Kein Passwort erforderlich. Du erstellst einen Passkey zum Anmelden."
 }

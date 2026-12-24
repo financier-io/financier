@@ -222,14 +222,21 @@ test("first-class Level 2 passkey signup, verification, discoverable sign-in, de
 
   await page.goto(`${baseUrl}/signup`);
   await expect(page.locator(".loader")).toHaveClass(/loader--loaded/);
-  await expect(page.locator(".signup__passkey-hint")).toContainText(
-    "No password needed.",
-  );
 
   await page
     .locator('form[name="signupCtrl.form"] input[name="email"]')
     .fill(email);
-  await page.getByRole("button", { name: /Sign up with a passkey/i }).click();
+  // Switch to Passkey tab -> password input disappears and clear note explains no password is needed
+  await page.locator(".signup__method-tab", { hasText: "Passkey" }).click();
+  await expect(
+    page.locator('form[name="signupCtrl.form"] input[name="password"]'),
+  ).toHaveCount(0);
+  await expect(page.locator(".signup__passkey-note")).toContainText(
+    "No password needed.",
+  );
+  await page
+    .locator('form[name="signupCtrl.form"] button.signup__button')
+    .click();
 
   await expect.poll(() => capturedSignupOptions).not.toBeNull();
   expect(capturedSignupOptions.email).toBe(email);
@@ -515,12 +522,12 @@ test("first-class Level 2 passkey signup, verification, discoverable sign-in, de
   releaseStepUp();
   stepUpGate = null;
 
-  // Step 2: identity confirmed inside the same modal -> click Create passkey!
+  // Step 2: identity confirmed inside the same modal -> click Add passkey!
   await expect(page.locator(".ngdialog .message--success")).toContainText(
-    "Identity confirmed. You're ready to create your new passkey.",
+    "Identity confirmed. You're ready to add your new passkey.",
   );
   await page
-    .locator(".ngdialog button.primary", { hasText: /Create passkey/i })
+    .locator(".ngdialog button.primary", { hasText: /Add passkey/i })
     .click();
 
   await expect(page.locator(".ngdialog")).toHaveCount(0);
@@ -533,21 +540,21 @@ test("first-class Level 2 passkey signup, verification, discoverable sign-in, de
     "Work Laptop",
   );
 
-  // Also test hybrid Add passkey flow end-to-end: Step 1 existing passkey verification -> Step 2 Create passkey
+  // Also test hybrid Add passkey flow end-to-end: Step 1 existing passkey verification -> Step 2 Add passkey
   await page.getByRole("button", { name: /Add passkey/i }).click();
   await expect(page.locator(".ngdialog")).toHaveCount(1);
   await expect(page.locator(".ngdialog")).toContainText(
     "Verify with an existing passkey",
   );
   await expect(page.locator(".ngdialog")).toContainText(
-    "You'll confirm with an existing passkey first, then create your new passkey.",
+    "You'll confirm with an existing passkey first, then add your new passkey.",
   );
   await page.locator('.ngdialog button[type="submit"]').click();
   await expect(page.locator(".ngdialog .message--success")).toContainText(
-    "Identity confirmed. You're ready to create your new passkey.",
+    "Identity confirmed. You're ready to add your new passkey.",
   );
   await page
-    .locator(".ngdialog button.primary", { hasText: /Create passkey/i })
+    .locator(".ngdialog button.primary", { hasText: /Add passkey/i })
     .click();
   await expect(page.locator(".ngdialog")).toHaveCount(0);
   expect(registerOptionsStepUpHeader).toBe("e2e-step-up-token");

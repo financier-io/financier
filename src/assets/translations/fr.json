@@ -373,7 +373,6 @@
   "RECOVERY_PASSWORD_TITLE": "Définir un nouveau mot de passe",
   "RECOVERY_PASSKEY_TITLE": "Ajouter une nouvelle clé d'accès",
   "RECOVERY_PASSKEY_FOOTNOTE": "Supprime l'ancien mot de passe et déconnecte les autres appareils.",
-  "SIGNUP_WITH_PASSKEY": "S'inscrire avec une clé d'accès",
   "REMOVE_PASSKEY_TITLE": "Supprimer la clé d'accès",
   "REMOVE_PASSKEY_CONFIRM_MESSAGE": "Voulez-vous vraiment supprimer \"{{name}}\" ?",
   "REMOVE_PASSWORD_TITLE": "Supprimer le mot de passe",
@@ -383,9 +382,9 @@
   "PASSKEY_NAME": "Nom de la clé d'accès",
   "VERIFY_WITH_EXISTING_PASSKEY": "Vérifier avec une clé d'accès existante",
   "ADD_PASSKEY_STEP1_DESCRIPTION": "Pour ajouter une nouvelle clé d'accès, confirmez d'abord votre identité.",
-  "ADD_PASSKEY_EXISTING_PASSKEY_HINT": "Vous confirmerez d'abord avec une clé d'accès existante, puis vous créerez la nouvelle.",
-  "ADD_PASSKEY_STEP2_DESCRIPTION": "Identité confirmée. Vous pouvez maintenant créer votre nouvelle clé d'accès.",
-  "CREATE_PASSKEY": "Créer une clé d'accès",
-  "SIGNUP_PASSKEY_NO_PASSWORD": "Aucun mot de passe requis.",
-  "OR_SIGNUP_WITH_PASSWORD": "ou avec un mot de passe"
+  "ADD_PASSKEY_EXISTING_PASSKEY_HINT": "Vous confirmerez d'abord avec une clé d'accès existante, puis vous ajouterez la nouvelle.",
+  "ADD_PASSKEY_STEP2_DESCRIPTION": "Identité confirmée. Vous pouvez maintenant ajouter votre nouvelle clé d'accès.",
+  "PASSKEY": "Clé d'accès",
+  "SIGNUP_METHOD": "Méthode de connexion",
+  "SIGNUP_PASSKEY_NOTE": "Aucun mot de passe requis. Vous créerez une clé d'accès pour vous connecter."
 }

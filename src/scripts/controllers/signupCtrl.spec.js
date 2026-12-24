@@ -86,7 +86,7 @@ describe("signup form failure recovery", () => {
     ).toBe(false);
   });
 
-  it("signs up directly with a passkey using only an email and marks email dirty if clicked empty", () => {
+  it("switches cleanly between Password and Passkey tabs and signs up passwordlessly with one CTA", () => {
     const pkScope = $rootScope.$new();
     const signUpDefer = $q.defer();
     const PasskeyMock = {
@@ -106,48 +106,108 @@ describe("signup form failure recovery", () => {
     const pkEl = $compile(`<div>${template}</div>`)(pkScope);
     pkScope.$digest();
 
-    // Passkey signup option appears before the password field and clearly states no password is needed.
-    const passkeyBtn = pkEl[0].querySelector(".signin__passkey-button");
-    const passwordInput = pkEl[0].querySelector('input[name="password"]');
-    expect(
-      passkeyBtn.compareDocumentPosition(passwordInput) &
-        Node.DOCUMENT_POSITION_FOLLOWING,
-    ).toBeTruthy();
-    expect(pkEl[0].querySelector(".signup__passkey-hint")).not.toBeNull();
+    // Defaults to Password tab so password managers autofill immediately.
+    const tabs = pkEl[0].querySelectorAll(".signup__method-tab");
+    expect(tabs).toHaveLength(2);
+    expect(tabs[0].getAttribute("aria-pressed")).toBe("true");
+    expect(tabs[1].getAttribute("aria-pressed")).toBe("false");
+    expect(pkCtrl.method).toBe("password");
+    expect(pkEl[0].querySelector('input[name="password"]')).not.toBeNull();
+    expect(pkEl[0].querySelector(".signup__passkey-note")).toBeNull();
 
-    // Clicking "Sign up with a passkey" with no email shows email validation instead of failing silently.
-    pkCtrl.signupWithPasskey();
+    // Clicking Passkey tab hides password input, clears any typed password, keeps pristine email untouched, and updates ARIA.
+    pkCtrl.password = "typed-before-switch";
+    pkCtrl.form.email.$setTouched();
+    angular.element(tabs[1]).triggerHandler("click");
+    pkScope.$digest();
+    expect(pkCtrl.method).toBe("passkey");
+    expect(tabs[0].getAttribute("aria-pressed")).toBe("false");
+    expect(tabs[1].getAttribute("aria-pressed")).toBe("true");
+    expect(pkCtrl.password).toBe("");
+    expect(pkCtrl.form.email.$touched).toBe(false);
+    expect(pkEl[0].querySelector('input[name="password"]')).toBeNull();
+    expect(pkEl[0].querySelector(".signup__passkey-note")).not.toBeNull();
+
+    // Submitting with empty email marks email dirty instead of calling Passkey.signUp.
+    pkScope.$apply(() => pkCtrl.submit());
     expect(PasskeyMock.signUp).not.toHaveBeenCalled();
     expect(pkCtrl.form.email.$dirty).toBe(true);
 
-    // Passkey signup error renders inside the passkey section (even if password field changed mid-flight).
+    // Filling only email makes the form valid (no password required) and submits passkey signup.
+    pkCtrl.email = "passkey@example.com";
+    pkScope.$digest();
+    expect(pkCtrl.form.$valid).toBe(true);
+    expect(pkEl[0].querySelector("button.signup__button").disabled).toBe(false);
+
     const failDefer = $q.defer();
     PasskeyMock.signUp.mockReturnValueOnce(failDefer.promise);
-    pkCtrl.email = "passkey@example.com";
-    pkScope.$digest();
-    pkCtrl.signupWithPasskey();
-    pkCtrl.password = "autofilled-while-prompt-open";
-    pkScope.$digest();
+    pkScope.$apply(() => pkCtrl.submit());
+    // While loading, method tabs are disabled and setMethod is a no-op.
+    expect(tabs[0].disabled).toBe(true);
+    expect(tabs[1].disabled).toBe(true);
+    pkScope.$apply(() => pkCtrl.setMethod("password"));
+    expect(pkCtrl.method).toBe("passkey");
     pkScope.$apply(() => failDefer.reject({ status: 500 }));
     expect(pkCtrl.serverError).toBe("PASSKEY_SETUP_ERROR");
-    expect(pkCtrl.serverErrorSource).toBe("passkey");
-    expect(
-      pkEl[0].querySelector('.signup__passkey-section [role="alert"]'),
-    ).not.toBeNull();
-    expect(
-      pkEl[0].querySelector('.signup__footer-row [role="alert"]'),
-    ).toBeNull();
+    expect(pkEl[0].querySelector('[role="alert"]')).not.toBeNull();
 
-    // Filling only email (no password) creates passkey immediately right on /signup.
-    pkCtrl.email = "passkey@example.com";
+    // Switching back to Password clears serverError and requires password again without premature FIELD_REQUIRED.
+    angular.element(tabs[0]).triggerHandler("click");
     pkScope.$digest();
-    pkCtrl.signupWithPasskey();
-    expect(PasskeyMock.signUp).toHaveBeenCalledWith("passkey@example.com");
+    expect(pkCtrl.method).toBe("password");
+    expect(pkCtrl.serverError).toBeNull();
+    expect(pkEl[0].querySelector('input[name="password"]')).not.toBeNull();
+    expect(pkEl[0].querySelector(".message")).toBeNull();
+    expect(pkEl[0].querySelector("button.signup__button").disabled).toBe(true);
+
+    // Duplicate email error persists across tab switches until email changes.
+    const dupDefer = $q.defer();
+    PasskeyMock.signUp.mockReturnValueOnce(dupDefer.promise);
+    angular.element(tabs[1]).triggerHandler("click");
+    pkScope.$digest();
+    pkScope.$apply(() => pkCtrl.submit());
+    pkScope.$apply(() =>
+      dupDefer.reject({ data: { errorMessage: "existingEmail" } }),
+    );
+    expect(pkCtrl.form.email.$error.duplicate).toBe(true);
+    angular.element(tabs[0]).triggerHandler("click");
+    pkScope.$digest();
+    expect(pkCtrl.form.email.$error.duplicate).toBe(true);
+    angular.element(tabs[1]).triggerHandler("click");
+    pkCtrl.email = "fresh-passkey@example.com";
+    pkScope.$digest();
+    expect(pkCtrl.form.email.$error.duplicate).toBeUndefined();
+
+    // Retrying succeeds.
+    pkScope.$apply(() => pkCtrl.submit());
+    expect(PasskeyMock.signUp).toHaveBeenCalledWith(
+      "fresh-passkey@example.com",
+    );
     pkScope.$apply(() => signUpDefer.resolve({}));
     expect(pkCtrl.success).toBe(true);
 
     pkScope.$destroy();
     expect(PasskeyMock.cancelPending).toHaveBeenCalled();
     pkEl.remove();
+
+    // Non-passkey browser hides switcher tabs and ignores setMethod("passkey").
+    const noPkScope = $rootScope.$new();
+    const NoPasskeyMock = {
+      ...PasskeyMock,
+      isSupported: vi.fn(() => false),
+    };
+    const noPkCtrl = $controller("signupCtrl", {
+      $scope: noPkScope,
+      User,
+      Passkey: NoPasskeyMock,
+    });
+    noPkScope.signupCtrl = noPkCtrl;
+    const noPkEl = $compile(`<div>${template}</div>`)(noPkScope);
+    noPkScope.$digest();
+    expect(noPkEl[0].querySelector(".signup__method-tabs")).toBeNull();
+    noPkCtrl.setMethod("passkey");
+    expect(noPkCtrl.method).toBe("password");
+    noPkScope.$destroy();
+    noPkEl.remove();
   });
 });
