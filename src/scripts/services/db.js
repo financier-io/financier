@@ -181,6 +181,7 @@ angular.module("financier").provider("db", function () {
     }
 
     function budgetsOpened() {
+      const MAX_AUTO_RESOLVE_CONFLICTS = 10;
       const resolving = new Map();
       const pending = new Set();
 
@@ -201,7 +202,11 @@ angular.module("financier").provider("db", function () {
             for (let attempt = 0; attempt < 3; attempt++) {
               const doc = await targetDb.get(docId, { conflicts: true });
               const conflicts = doc._conflicts;
-              if (!conflicts || !conflicts.length) {
+              if (
+                !conflicts ||
+                !conflicts.length ||
+                conflicts.length > MAX_AUTO_RESOLVE_CONFLICTS
+              ) {
                 return;
               }
 
@@ -277,7 +282,11 @@ angular.module("financier").provider("db", function () {
           for (let attempt = 0; attempt < 3; attempt++) {
             try {
               const doc = await db.get(payload._id, { conflicts: true });
-              const revs = [...(doc._conflicts || []), doc._rev];
+              const conflicts = doc._conflicts || [];
+              const revs =
+                conflicts.length <= MAX_AUTO_RESOLVE_CONFLICTS
+                  ? [...conflicts, doc._rev]
+                  : [doc._rev];
               const res = await db.bulkDocs(
                 revs.map((rev) => ({
                   _id: payload._id,
@@ -348,7 +357,10 @@ angular.module("financier").provider("db", function () {
       function get(id) {
         const docId = `${BudgetOpened.prefix}${id}`;
         return db.get(docId, { conflicts: true }).then((doc) => {
-          const hasConflicts = doc._conflicts && doc._conflicts.length > 0;
+          const hasConflicts =
+            doc._conflicts &&
+            doc._conflicts.length > 0 &&
+            doc._conflicts.length <= MAX_AUTO_RESOLVE_CONFLICTS;
           delete doc._conflicts;
 
           const budgetOpened = new BudgetOpened(doc);
@@ -375,7 +387,10 @@ angular.module("financier").provider("db", function () {
 
             for (let i = 0; i < res.rows.length; i++) {
               const doc = res.rows[i].doc;
-              const hasConflicts = doc._conflicts && doc._conflicts.length > 0;
+              const hasConflicts =
+                doc._conflicts &&
+                doc._conflicts.length > 0 &&
+                doc._conflicts.length <= MAX_AUTO_RESOLVE_CONFLICTS;
               delete doc._conflicts;
 
               const budgetOpened = new BudgetOpened(doc);

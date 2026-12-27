@@ -180,4 +180,59 @@ describe("app.module", () => {
       expect(applied).toEqual(["zh-hant"]);
     });
   });
+
+  describe("user.app budgetOpenedRecord resolve", () => {
+    let $state;
+    let $injector;
+    let db;
+    let Budget;
+
+    beforeEach(
+      angular.mock.module("financier", (dbProvider) => {
+        dbProvider.adapter = "memory";
+      }),
+    );
+
+    beforeEach(inject((_$state_, _$injector_, _db_, _Budget_) => {
+      $state = _$state_;
+      $injector = _$injector_;
+      db = _db_;
+      Budget = _Budget_;
+    }));
+
+    afterEach(async () => {
+      await db.destroy();
+    });
+
+    it("falls back to a fresh BudgetOpened record when budget exists but budget-opened is 404", async () => {
+      const budgetId = "missing-opened-id";
+      await db._pouch.put({ _id: `budget_${budgetId}`, name: "My Budget" });
+      const budgetRecord = new Budget({
+        _id: `budget_${budgetId}`,
+        name: "My Budget",
+      });
+
+      const resolveFn = $state.get("user.app").resolve.budgetOpenedRecord;
+      const record = await $injector.invoke(resolveFn, null, {
+        $stateParams: { budgetId },
+        budgetRecord,
+      });
+
+      expect(record).toBeDefined();
+      expect(record._id).toBe(`budget-opened_${budgetId}`);
+      await record.open(new Date("2026-12-27T12:00:00.000Z"));
+      const stored = await db._pouch.get(`budget-opened_${budgetId}`);
+      expect(stored.opened).toBe("2026-12-27T12:00:00.000Z");
+    });
+
+    it("returns undefined when budgetRecord did not resolve to a budget", () => {
+      const resolveFn = $state.get("user.app").resolve.budgetOpenedRecord;
+      const result = $injector.invoke(resolveFn, null, {
+        $stateParams: { budgetId: "nope" },
+        budgetRecord: { name: "404" },
+      });
+
+      expect(result).toBeUndefined();
+    });
+  });
 });
