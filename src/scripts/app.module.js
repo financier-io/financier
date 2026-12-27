@@ -310,10 +310,23 @@ financier.config(
               throw e;
             });
           },
-          budgetOpenedRecord: function (db, $stateParams, $state) {
+          budgetOpenedRecord: function (
+            db,
+            $stateParams,
+            budgetRecord,
+            BudgetOpened,
+          ) {
+            if (!budgetRecord || !budgetRecord.id) {
+              return;
+            }
+
             return db.budgetsOpened.get($stateParams.budgetId).catch((e) => {
               if (e.status === 404) {
-                return $state.go("404");
+                const record = new BudgetOpened({
+                  _id: `${BudgetOpened.prefix}${$stateParams.budgetId}`,
+                });
+                record.subscribe(db.budgetsOpened.put);
+                return record;
               }
 
               throw e;

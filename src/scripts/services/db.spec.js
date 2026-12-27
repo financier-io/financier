@@ -215,6 +215,36 @@ describe("db", function () {
       await expect(db._pouch.get(docId)).rejects.toMatchObject({ status: 404 });
     });
 
+    it("skips client-side conflict resolution when conflict count exceeds safe threshold", async () => {
+      const docId = "budget-opened_many";
+      const base = await db._pouch.put({
+        _id: docId,
+        opened: "2026-12-01T00:00:00.000Z",
+      });
+      const leaves = Array.from({ length: 12 }, (_, i) => ({
+        revSuffix: `rev${String(i).padStart(2, "0")}`,
+        opened: `2026-12-${String(i + 2).padStart(2, "0")}T00:00:00.000Z`,
+      }));
+      await seedConflicts(db._pouch, docId, base.rev, leaves);
+
+      const getSpy = vi.spyOn(db._pouch, "get");
+      const bulkSpy = vi.spyOn(db._pouch, "bulkDocs");
+
+      try {
+        await db.budgetsOpened.resolveConflicts(docId);
+        expect(bulkSpy).not.toHaveBeenCalled();
+        expect(
+          getSpy.mock.calls.some(([, opts]) => opts && opts.open_revs),
+        ).toBe(false);
+      } finally {
+        getSpy.mockRestore();
+        bulkSpy.mockRestore();
+      }
+
+      const after = await db._pouch.get(docId, { conflicts: true });
+      expect(after._conflicts).toHaveLength(11);
+    });
+
     it("converges two offline devices with 0 conflicts after replication", async () => {
       const peerDb = new PouchDB(`financier-peer-${Date.now()}`, {
         adapter: "memory",
