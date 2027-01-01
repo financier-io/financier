@@ -113,12 +113,14 @@ jobs:
       - name: Deploy staging over wg-ci
         uses: aeharding/actions/wg-ssh@v1
         with:
-          wg-address: 10.99.0.3/32
+          wg-address: ${{ secrets.STAGING_WG_ADDRESS }}
           wg-private-key: ${{ secrets.STAGING_WG_PRIVATE_KEY }}
           wg-preshared-key: ${{ secrets.STAGING_WG_PRESHARED_KEY }}
           wg-server-public-key: ${{ secrets.STAGING_WG_SERVER_PUBLIC_KEY }}
           wg-endpoint: ${{ secrets.STAGING_WG_ENDPOINT }}
-          ssh-user: deploy-financier
+          wg-allowed-ips: ${{ secrets.STAGING_WG_ALLOWED_IPS }}
+          ssh-host: ${{ secrets.STAGING_SSH_HOST }}
+          ssh-user: ${{ secrets.STAGING_SSH_USER }}
           ssh-private-key: ${{ secrets.STAGING_SSH_PRIVATE_KEY }}
           ssh-host-key: ${{ secrets.STAGING_SSH_HOST_KEY }}
           ssh-command: deploy
