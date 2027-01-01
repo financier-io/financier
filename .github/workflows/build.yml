@@ -118,6 +118,8 @@ jobs:
           wg-preshared-key: ${{ secrets.STAGING_WG_PRESHARED_KEY }}
           wg-server-public-key: ${{ secrets.STAGING_WG_SERVER_PUBLIC_KEY }}
           wg-endpoint: ${{ secrets.STAGING_WG_ENDPOINT }}
+          wg-allowed-ips: 10.94.95.13/32
+          ssh-host: 10.94.95.13
           ssh-user: deploy-financier
           ssh-private-key: ${{ secrets.STAGING_SSH_PRIVATE_KEY }}
           ssh-host-key: ${{ secrets.STAGING_SSH_HOST_KEY }}
