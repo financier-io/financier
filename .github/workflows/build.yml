@@ -110,67 +110,18 @@ jobs:
       group: financier-staging-deploy
       cancel-in-progress: false
     steps:
-      - name: Install WireGuard
-        run: |
-          if ! command -v wg-quick >/dev/null 2>&1; then
-            sudo apt-get update
-            sudo apt-get install -y --no-install-recommends wireguard-tools
-          fi
-
-      - name: Bring up ephemeral wg-ci tunnel and deploy staging
-        env:
-          WG_PRIV: ${{ secrets.STAGING_WG_PRIVATE_KEY }}
-          WG_PSK: ${{ secrets.STAGING_WG_PRESHARED_KEY }}
-          WG_SERVER_PUB: ${{ secrets.STAGING_WG_SERVER_PUBLIC_KEY }}
-          WG_ENDPOINT: ${{ secrets.STAGING_WG_ENDPOINT }}
-          SSH_KEY: ${{ secrets.STAGING_SSH_PRIVATE_KEY }}
-          SSH_HOST_KEY: ${{ secrets.STAGING_SSH_HOST_KEY }}
-        run: |
-          set -euo pipefail
-          umask 077
-          mkdir -p /tmp/staging-deploy
-
-          cat > /tmp/staging-deploy/wg-ci.conf <<EOF
-          [Interface]
-          Address = 10.99.0.3/32
-          MTU = 1380
-          PrivateKey = ${WG_PRIV}
-
-          [Peer]
-          PublicKey = ${WG_SERVER_PUB}
-          PresharedKey = ${WG_PSK}
-          Endpoint = ${WG_ENDPOINT}
-          AllowedIPs = 10.99.0.1/32
-          PersistentKeepalive = 15
-          EOF
-
-          printf '%s\n' "${SSH_KEY}" > /tmp/staging-deploy/id_ed25519
-          printf '%s\n' "${SSH_HOST_KEY}" > /tmp/staging-deploy/known_hosts
-          chmod 600 /tmp/staging-deploy/wg-ci.conf /tmp/staging-deploy/id_ed25519 /tmp/staging-deploy/known_hosts
-          sudo install -d -m 0700 -o root -g root /etc/wireguard
-          sudo install -m 0600 -o root -g root /tmp/staging-deploy/wg-ci.conf /etc/wireguard/wg-ci.conf
-          rm -f /tmp/staging-deploy/wg-ci.conf
-
-          sudo wg-quick up wg-ci
-          ssh \
-            -i /tmp/staging-deploy/id_ed25519 \
-            -o IdentitiesOnly=yes \
-            -o StrictHostKeyChecking=yes \
-            -o UserKnownHostsFile=/tmp/staging-deploy/known_hosts \
-            -o BatchMode=yes \
-            -o ConnectTimeout=15 \
-            -o ServerAliveInterval=10 \
-            -o ServerAliveCountMax=3 \
-            deploy-financier@10.99.0.1 deploy
-
-      - name: Tear down wg-ci and wipe secrets
-        if: always()
-        run: |
-          if sudo test -f /etc/wireguard/wg-ci.conf; then
-            sudo wg-quick down wg-ci || true
-            sudo rm -f /etc/wireguard/wg-ci.conf
-          fi
-          rm -rf /tmp/staging-deploy
+      - name: Deploy staging over wg-ci
+        uses: aeharding/actions/wg-ssh@v1
+        with:
+          wg-address: 10.99.0.3/32
+          wg-private-key: ${{ secrets.STAGING_WG_PRIVATE_KEY }}
+          wg-preshared-key: ${{ secrets.STAGING_WG_PRESHARED_KEY }}
+          wg-server-public-key: ${{ secrets.STAGING_WG_SERVER_PUBLIC_KEY }}
+          wg-endpoint: ${{ secrets.STAGING_WG_ENDPOINT }}
+          ssh-user: deploy-financier
+          ssh-private-key: ${{ secrets.STAGING_SSH_PRIVATE_KEY }}
+          ssh-host-key: ${{ secrets.STAGING_SSH_HOST_KEY }}
+          ssh-command: deploy
 
       - name: Verify staging health
         run: |
